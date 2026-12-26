@@ -78,6 +78,44 @@ static void log_code(const char *tag, uint64_t a, int len)
     }
 }
 
+/* A jump to a wrong address leaves no trace of where it came from. Log the raw guest stack and, for
+ * each register that holds an object, the code of its virtual methods: one of them made the jump.
+ * Every read goes through a pipe, which fails with EFAULT where a plain load would fault again. */
+static int peek(int fd[2], uint64_t a, void *out, size_t n)
+{
+    return write(fd[1], (const void *)(uintptr_t)a, n) == (ssize_t)n && read(fd[0], out, n) == (ssize_t)n;
+}
+
+static void log_jump_source(CPU *c)
+{
+    int fd[2];
+    if (pipe(fd)) return;
+    uint64_t q[4];
+    for (int off = 0; off < 0x100; off += 32)
+        if (peek(fd, c->rsp + (unsigned)off, q, sizeof q))
+            w64_log("[src-stack] rsp+%#x %#llx %#llx %#llx %#llx", off, (unsigned long long)q[0],
+                    (unsigned long long)q[1], (unsigned long long)q[2], (unsigned long long)q[3]);
+    const uint64_t obj[5] = { c->rbx, c->rsi, c->rbp, c->rcx, c->r9 };
+    static const char *const name[5] = { "rbx", "rsi", "rbp", "rcx", "r9" };
+    for (int r = 0; r < 5; r++) {
+        uint64_t vt, fn;
+        if (!peek(fd, obj[r], &vt, 8) || !w64_module_by_va(vt)) continue;
+        for (int slot = 0; slot < 8 && peek(fd, vt + 8u * (unsigned)slot, &fn, 8); slot++) {
+            w64_log("[src-vt] %s=%#llx vtable %#llx slot %#x -> %#llx", name[r], (unsigned long long)obj[r],
+                    (unsigned long long)vt, slot * 8, (unsigned long long)fn);
+            uint8_t code[32];
+            if (slot < 3 || slot > 5 || !w64_module_by_va(fn)) continue;   /* slots 0x18, 0x20, 0x28 */
+            for (int off = 0; off < 384 && peek(fd, fn + (unsigned)off, code, sizeof code); off += 32) {
+                char hex[70];
+                for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", code[i]);
+                w64_log("[src-code] x86[%#llx] %s", (unsigned long long)(fn + (unsigned)off), hex);
+            }
+        }
+    }
+    close(fd[0]);
+    close(fd[1]);
+}
+
 /* A fault inside compiled code: the function start says little, the synced rip and the memory
  * map around the bad address say what was being read. */
 static void log_fault_context(const void *uc, uint64_t addr)
@@ -121,6 +159,7 @@ static void log_fault_context(const void *uc, uint64_t addr)
             w64_module_t *cm = w64_module_by_va(v);
             if (cm && v > cm->base + 0x2000 && v < cm->base + cm->size - 64) { log_code("fault-call", v - 160, 192); found++; }
         }
+        log_jump_source(w64_cpu());
         uint64_t rip = w64_cpu()->rip;
         w64_module_t *m = w64_module_by_va(rip);
         if (m && rip >= m->base + 0x1060 && rip + 64 <= m->base + m->size)
