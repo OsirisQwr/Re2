@@ -224,6 +224,7 @@ public class Launcher extends Activity {
         TextView t = settingRow(into, () -> {});
         Runnable show = () -> {
             String now = perGame(gp(), key, game);
+            t.setText(title + ": " + now);   // a value set by the in-game slider
             for (int i = 0; i < values.length; i++) if (values[i].equals(now)) t.setText(title + ": " + names[i]);
         };
         t.setOnClickListener(x -> {
@@ -619,7 +620,8 @@ public class Launcher extends Activity {
         fpsBtn = settingRow(gfx, () -> {
             SharedPreferences p = gp();
             int cur = p.getInt(PREF_FPS, defaultFps());
-            int next = cur == 30 ? 60 : cur == 60 ? 90 : cur == 90 ? 120 : cur == 120 ? 0 : 30;
+            boolean three = "re3".equals(selected(this));
+            int next = three && cur == 30 ? 40 : cur == 40 ? 45 : cur == 45 ? 48 : cur == 48 ? 60 : cur == 30 ? 60 : cur == 60 ? 90 : cur == 90 ? 120 : cur == 120 ? 0 : 30;
             // the launcher's choice wins over what was set from the in-game menu last time
             p.edit().putInt(PREF_FPS, next).remove(Re2Activity.PREF_LIVE_FPS).apply();
             updateSettingButtons();
@@ -674,6 +676,18 @@ public class Launcher extends Activity {
             tuBtn.setText("Mode Turnip: " + (t.isEmpty() ? "Otomatis" : t));
             envBtn.setText("Variabel lingkungan: " + (e.isEmpty() ? "kosong" : "diisi"));
         };
+        if ("re3".equals(selected(this))) {
+            choiceRow(gfx, "Interlaced", "interlaced", new String[] { "", "1", "0" },
+                    new String[] { "Otomatis", "Nyala", "Mati" });
+            choiceRow(gfx, "Antrean frame", "frame_queue", new String[] { "", "1", "2", "3" },
+                    new String[] { "Otomatis", "1", "2", "3" });
+            choiceRow(gfx, "Thread shader", "shader_threads", new String[] { "", "2", "4" },
+                    new String[] { "Otomatis", "2", "4" });
+        }
+        choiceRow(gfx, "Transparansi tombol sentuh", "pad_opacity", new String[] { "", "75", "50", "30", "15" },
+                new String[] { "100 %", "75 %", "50 %", "30 %", "15 %" });
+        choiceRow(gfx, "Ukuran tombol sentuh", "pad_size", new String[] { "", "80", "90", "115", "130" },
+                new String[] { "100 %", "80 %", "90 %", "115 %", "130 %" });
         vramBtn.setOnClickListener(x -> {
             int v = gp().getInt(PREF_VRAM, 0);
             gp().edit().putInt(PREF_VRAM, v == 0 ? 2 : v == 2 ? 3 : v == 3 ? 4 : v == 4 ? 6 : v == 6 ? 8 : 0).apply();
@@ -1114,7 +1128,8 @@ public class Launcher extends Activity {
                 + "|" + p.getInt(PREF_UPSCALE, -1) + "|" + p.getInt(PREF_CPUS, 0)
                 + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p)
                 + "|" + p.getInt(PREF_VRAM, 0) + "|" + p.getString(PREF_TU, "") + "|" + p.getString(PREF_ENV, "") + "|" + perGame(p, PREF_CPU_PRESET, game)
-                + "|" + perGame(p, PREF_VK_VER, game) + "|" + perGame(p, PREF_FL, game);
+                + "|" + perGame(p, PREF_VK_VER, game) + "|" + perGame(p, PREF_FL, game) + "|" + perGame(p, "interlaced", game)
+                + "|" + perGame(p, "frame_queue", game) + "|" + perGame(p, "shader_threads", game);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (now.equals(Look.prefs(this).getString("launched_" + game, ""))) return;
         String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"

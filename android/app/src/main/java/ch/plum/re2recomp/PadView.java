@@ -20,7 +20,9 @@ public class PadView extends View {
     static final int DPAD_UP = 0x1, DPAD_DOWN = 0x2, DPAD_LEFT = 0x4, DPAD_RIGHT = 0x8;
     static final int START = 0x10, BACK = 0x20, LS = 0x40, RS = 0x80, LB = 0x100, RB = 0x200;
     static final int A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
-    static final int LT = 1 << 16, RT = 1 << 17;
+    static final int LT = 1 << 16, RT = 1 << 17, QUICK_TURN = 1 << 18;
+    private float sizeScale = 1f;
+    private boolean re3;
 
     private static final class Btn {
         final String label; final int bits; final RectF r = new RectF(); final boolean round;
@@ -36,6 +38,7 @@ public class PadView extends View {
         new Btn("LS", LS, true), new Btn("RS", RS, true),
         new Btn("↑", DPAD_UP, false), new Btn("↓", DPAD_DOWN, false),
         new Btn("←", DPAD_LEFT, false), new Btn("→", DPAD_RIGHT, false),
+        new Btn("↓+B", QUICK_TURN, false),   // RE3 only
     };
     private final RectF toggle = new RectF();
     private boolean shown;
@@ -46,6 +49,14 @@ public class PadView extends View {
     private long rsT0;
     private boolean rsMoved;
     private int held;
+
+    /** Opacity 0.15..1, size 0.8..1.3; RE3 also gets a quick turn button. */
+    void style(float opacity, float scale, boolean quickTurn) {
+        setAlpha(opacity);
+        sizeScale = scale;
+        re3 = quickTurn;
+        if (getWidth() > 0) { release(); layoutButtons(getWidth(), getHeight()); invalidate(); }
+    }
 
     static boolean isRealGamepad(InputDevice d) {
         if (d == null || d.isVirtual()) return false;
@@ -114,7 +125,7 @@ public class PadView extends View {
         if (dragging >= 0 || next < ShoulderLayout.MIN || next > ShoulderLayout.MAX) return false;
         RectF r = btns[selected].r;
         original.set(r);
-        scale(r, next, Math.min(getWidth(), getHeight()) / 12f);
+        scale(r, next, Math.min(getWidth(), getHeight()) / 12f * sizeScale);
         if (blocked(r)) {
             r.set(original);
             return false;
@@ -183,7 +194,7 @@ public class PadView extends View {
 
     private void layoutButtons(int w, int h) {
         dragging = -1;
-        float u = Math.min(w, h) / 12f;
+        float u = Math.min(w, h) / 12f * sizeScale;
         stickR = u * 1.55f; stickCx = u * 2.3f; stickCy = h - u * 2.5f;
         float cx = w - u * 2.5f, cy = h - u * 2.7f, b = u * 0.72f, d = u * 1.22f;
         btns[0].r.set(cx - b, cy + d - b, cx + b, cy + d + b);   // A bottom
@@ -210,11 +221,14 @@ public class PadView extends View {
         btns[13].r.set(dcx - db, dcy + dd - db, dcx + db, dcy + dd + db); // Down
         btns[14].r.set(dcx - dd - db, dcy - db, dcx - dd + db, dcy + db); // Left
         btns[15].r.set(dcx + dd - db, dcy - db, dcx + dd + db, dcy + db); // Right
+        if (re3) btns[16].r.set(cx - u * 3.2f, cy - u * 2.72f, cx - u * 1.4f, cy - u * 1.88f);
+        else btns[16].r.setEmpty();
         toggle.set(w - u * 2.0f, u * 0.4f, w - u * 0.4f, u * 1.2f);
         text.setTextSize(u * 0.42f);
         for (int i = FIRST; i < END; i++) {
             int k = (i - FIRST) * 2;
             if (layout.percent(i - FIRST) != 100) scale(btns[i].r, layout.percent(i - FIRST), u);
+            else if (sizeScale != 1f) scale(btns[i].r, 100, u);
             if (layout.values[k] >= 0 && layout.values[k + 1] >= 0)
                 place(btns[i].r, layout.values[k] * w, layout.values[k + 1] * h);
         }
@@ -284,6 +298,7 @@ public class PadView extends View {
         fill.setColor(Color.argb(145, 255, 255, 255));
         cv.drawCircle(rStickCx + rx * rStickR, rStickCy - ry * rStickR, rStickR * 0.4f, fill);
         for (Btn b : btns) {
+            if (b.r.isEmpty()) continue;
             if (editing && (b.bits & (LB | RB | LT | RT)) != 0) {
                 boolean active = btns[selected] == b;
                 fill.setColor(active && blocked(b.r) ? 0xffac3036 : active ? 0xff117268 : 0xff23564f);
@@ -392,8 +407,9 @@ public class PadView extends View {
     private void release() { owner.clear(); held = 0; lx = ly = rx = ry = 0; send(); }
 
     private void send() {
-        Re2Activity.nativeSetPad(held & 0xFFFF, (held & LT) != 0 ? 255 : 0, (held & RT) != 0 ? 255 : 0,
-                (int) (lx * 32767), (int) (ly * 32767), (int) (rx * 32767), (int) (ry * 32767));
+        boolean turn = (held & QUICK_TURN) != 0;   // stick down + B
+        Re2Activity.nativeSetPad((held & 0xFFFF) | (turn ? B : 0), (held & LT) != 0 ? 255 : 0, (held & RT) != 0 ? 255 : 0,
+                (int) (lx * 32767), turn ? -32767 : (int) (ly * 32767), (int) (rx * 32767), (int) (ry * 32767));
         invalidate();
     }
 

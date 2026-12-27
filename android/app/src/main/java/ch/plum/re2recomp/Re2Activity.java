@@ -195,6 +195,7 @@ public class Re2Activity extends SDLActivity {
             float[] positions = in == null ? null : in.getFloatArrayExtra(PadView.POSITION_KEY);
             padView = new PadView(this, touchMode,
                     positions != null ? positions : PadView.loadPositions(prefs), false);
+            applyPadStyle();
             mLayout.addView(padView,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -300,6 +301,13 @@ public class Re2Activity extends SDLActivity {
                 if (!perfMode) nativeSetenv("TU_DEBUG", "sysmem");
             }
         }
+
+        String il = Launcher.perGame(prefs, "interlaced", gameId());
+        if (!il.isEmpty()) nativeSetenv("HP_RE2_INTERLACED", il);
+        String queue = Launcher.perGame(prefs, "frame_queue", gameId());
+        if (!queue.isEmpty()) nativeSetenv("HP_FRAME_QUEUE", queue);
+        String threads = Launcher.perGame(prefs, "shader_threads", gameId());
+        if (!threads.isEmpty()) nativeSetenv("HP_SHADER_THREADS", threads);
 
         /* CPU preset: how strictly the JIT keeps x86 memory ordering (each level has its own code cache). */
         String cpu = Launcher.perGame(prefs, Launcher.PREF_CPU_PRESET, gameId());
@@ -736,6 +744,20 @@ public class Re2Activity extends SDLActivity {
     }
 
     String touchMode() { return touchMode; }
+
+    int padPercent(String key) {
+        String v = Launcher.perGame(gamePrefs, key, gameId());
+        return v.isEmpty() ? 100 : Integer.parseInt(v);
+    }
+
+    void setPadPercent(String key, int value) {
+        gamePrefs.edit().putString(key + "_" + gameId(), String.valueOf(value)).apply();
+        applyPadStyle();
+    }
+
+    private void applyPadStyle() {
+        if (padView != null) padView.style(padPercent("pad_opacity") / 100f, padPercent("pad_size") / 100f, "re3".equals(gameId()));
+    }
 
     void setTouchMode(String mode) {
         touchMode = mode;

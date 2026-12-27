@@ -964,8 +964,8 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
                 "d3d11.floatControls = False\n"
                 "dxvk.numCompilerThreads = %d\n"
                 "dxgi.maxFrameLatency = %d\n",
-                (is_panvk || fcap0 <= 30) ? 2 : getenv("W64_PERF") ? 4 : 3,
-                (is_panvk || fcap0 <= 30) ? 2 : 3);
+                getenv("HP_SHADER_THREADS") ? atoi(getenv("HP_SHADER_THREADS")) : (is_panvk || fcap0 <= 30) ? 2 : getenv("W64_PERF") ? 4 : 3,
+                getenv("HP_FRAME_QUEUE") ? atoi(getenv("HP_FRAME_QUEUE")) : (is_panvk || fcap0 <= 30) ? 2 : 3);
             if (is_panvk) {
                 fprintf(cf,
                     "dxvk.maxChunkSize = 32\n"

@@ -498,6 +498,16 @@ final class GameMenu extends FrameLayout {
 
     // ---- touch controls ---------------------------------------------------------------------------------------
 
+    private void padSlider(Context c, String title, String key, int min, int max) {
+        LinearLayout[] l = new LinearLayout[1];
+        l[0] = Orion.slider(c, title, game.padPercent(key) + " %", (max - min) / 5, (game.padPercent(key) - min) / 5,
+                v -> {
+                    game.setPadPercent(key, min + v * 5);
+                    Orion.sliderValue(l[0]).setText(min + v * 5 + " %");
+                }, null);
+        add(l[0], 8);
+    }
+
     private void controls(Context c) {
         String[] modes = {"auto", "on", "off"};
         int at = 0;
@@ -509,5 +519,7 @@ final class GameMenu extends FrameLayout {
         TextView note = Orion.text(c, c.getString(R.string.o_touch_note), 11, Orion.INK_FAINT, false);
         note.setPadding(Orion.dp(c, 6), Orion.dp(c, 4), Orion.dp(c, 6), 0);
         add(note, 8);
+        padSlider(c, "Transparansi tombol", "pad_opacity", 15, 100);
+        padSlider(c, "Ukuran tombol", "pad_size", 80, 130);
     }
 }
