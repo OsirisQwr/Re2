@@ -707,17 +707,23 @@ static void mkdirs(const char *path)
 }
 
 #if defined(W64_GAME_RE4)
-/* RE4 reads local_config.ini (DirectX 12). A copy brought over from a PC carries that PC's display
- * settings, so write our own with the phone's render size into game_overlay/, which hides the PC file
- * (left untouched). Rewritten only when the size changes, to keep choices made in the game. */
-static void seed_re4_config(const char *userdir, int sw, int sh)
+/* RE4 reads local_config.ini (DirectX 12) from game_overlay/, which hides the PC file (left untouched).
+ * The output is always 1920x1080 (the game lays out nothing else), so the launcher's resolution is
+ * applied as the game's internal "Image Quality", and the launcher's preset as its graphics options.
+ * Key names and value ranges come from PC users' local_config.ini files. Rewritten only when a launcher
+ * setting changes, to keep choices made in the game. */
+static void seed_re4_config(const char *userdir, int sw, int sh, const char *preset, const char *res)
 {
-    char dir[1400], p[1500], mp[1500], want[32], have[32] = "";
+    char dir[1400], p[1500], mp[1500], want[64], have[64] = "";
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_re4_v1", userdir);
-    snprintf(want, sizeof want, "%dx%d", sw, sh);
+    snprintf(mp, sizeof mp, "%s/.cfg_re4_v2", userdir);
+    if (!res || !*res) res = "720";
+    int quality = !strcmp(res, "540") ? 0 : !strcmp(res, "720") ? 1 : !strcmp(res, "900") ? 3 : 5;
+    int low = !strcmp(preset, "low"), high = !strcmp(preset, "high");
+#define PICK(l, b, h) (low ? (l) : high ? (h) : (b))
+    snprintf(want, sizeof want, "%s:%s:%dx%d", preset, res, sw, sh);
     FILE *f = fopen(mp, "rb");
     if (f) { size_t n = fread(have, 1, sizeof have - 1, f); have[n] = 0; fclose(f); }
     if (access(p, F_OK) == 0 && !strcmp(have, want)) return;
@@ -726,10 +732,22 @@ static void seed_re4_config(const char *userdir, int sw, int sh)
     fprintf(f, "[Render]\r\nCapability=DirectX12\r\n"
                "[RenderConfig]\r\nNormalWindowResolution=(%d.000000,%d.000000)\r\n"
                "FullScreenMode=false\r\nWindowMode=Normal\r\n", sw, sh);
+    fprintf(f, "[AppRender]\r\nAppVsync=0\r\nAppImageQuality=%d\r\n"
+               "AppUpScalingTypeFSR1=0\r\nAppUpScalingTypeFSR2=0\r\n", quality);
+    fprintf(f, "AppShadowQuality=%d\r\nAppShadowCache=1\r\nAppContactShadow=%d\r\n"
+               "AppVolumeLightQuality=%d\r\nAppBloom=%d\r\nAppSSRefrection=%d\r\nAppSSSSSetting=%d\r\n",
+            PICK(0, 1, 3), PICK(0, 0, 1), PICK(0, 1, 3), PICK(0, 1, 1), PICK(0, 0, 1), PICK(0, 1, 1));
+    fprintf(f, "AppAmbientOcclusion=%d\r\nAppParticleLighting=%d\r\nAppLensFrare=%d\r\n"
+               "AppTextureQuality=%d\r\nAppTextureFilterQuality=%d\r\nAppMeshQuality=%d\r\n",
+            PICK(0, 1, 2), PICK(0, 0, 1), PICK(0, 1, 1), PICK(2, 4, 6), PICK(1, 3, 4), PICK(0, 2, 3));
+    fprintf(f, "AppAntiAliasQuality=%d\r\nAppLensDistorsion=0\r\nAppDepthOfField=%d\r\n"
+               "AppMotionBlur=0\r\nAppStrandHair=0\r\nAppTessellation=%d\r\n",
+            PICK(4, 2, 2), PICK(0, 0, 1), PICK(0, 0, 1));
+#undef PICK
     fclose(f);
     f = fopen(mp, "wb");
     if (f) { fputs(want, f); fclose(f); }
-    w64_log("[android] new " GAME_CONFIG " for %s (PC settings ignored)", want);
+    w64_log("[android] new " GAME_CONFIG ": preset %s, resolution %s -> AppImageQuality=%d", preset, res, quality);
 }
 #endif
 
@@ -970,13 +988,14 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     int fps_cap = (fps_env && atoi(fps_env) == 30) ? 30 : 60;
     const char *preset = getenv("W64_GFX_PRESET");
     if (!preset || !*preset) preset = "balanced";
+    int real_cap = fps_env ? atoi(fps_env) : 0;   /* 0 = no limit */
     w64_user32_set_screen(g_sw, g_sh);
     hp_wsi_set_screen((uint32_t)g_sw, (uint32_t)g_sh);
     char scr[32];
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
 #if defined(W64_GAME_RE4)
-    seed_re4_config(w64_userdir, g_sw, g_sh);   /* the RE2 keys below mean nothing to RE4 */
+    seed_re4_config(w64_userdir, g_sw, g_sh, preset, getenv("W64_RES_MODE"));   /* the RE2 keys below mean nothing to RE4 */
     (void)seed_re2_config;
 #else
     seed_re2_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
@@ -985,7 +1004,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     /* Self-describing startup diagnostic header (also persisted for 1-Tap Copy Log). */
     w64_log("[diag] GPU: %s", re2GetDetectedGpu());
     w64_log("[diag] %s", re2GetVulkanDriverSummary());
-    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | JIT: re2jit-v4", g_sw, g_sh, preset, fps_cap);
+    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | JIT: re2jit-v4", g_sw, g_sh, preset, real_cap);
     w64_log("[diag] Game: %s | User: %s | Saves: %s", w64_gamedir, w64_userdir,
             getenv("W64_SAVEDIR") ? getenv("W64_SAVEDIR") : "(default)");
     {
@@ -994,7 +1013,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         FILE *df = fopen(diagp, "w");
         if (df) {
             fprintf(df, "GPU: %s\n%s\nRender: %dx%d | Preset: %s | FPS: %d | JIT: re2jit-v4\n",
-                    re2GetDetectedGpu(), re2GetVulkanDriverSummary(), g_sw, g_sh, preset, fps_cap);
+                    re2GetDetectedGpu(), re2GetVulkanDriverSummary(), g_sw, g_sh, preset, real_cap);
             fclose(df);
         }
     }
