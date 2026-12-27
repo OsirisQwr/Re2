@@ -94,6 +94,8 @@ void w64_backtrace(CPU *c)
 #endif
 }
 
+__attribute__((weak)) void w64_log_jump_source(CPU *c);   /* android_main.c */
+
 void w64_fatal(CPU *c, const char *fmt, ...)
 {
     char buf[1024];
@@ -103,6 +105,7 @@ void w64_fatal(CPU *c, const char *fmt, ...)
     va_end(ap);
     w64_log("FATAL: %s", buf);
     w64_backtrace(c);
+    if (w64_log_jump_source) w64_log_jump_source(c);
     fflush(stderr);
     _exit(3);
 }
