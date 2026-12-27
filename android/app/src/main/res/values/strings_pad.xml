@@ -7,7 +7,7 @@
     <string name="gp_on">%1$s connected</string>
     <string name="gp_off">%1$s disconnected</string>
     <string name="gp_signs">Button signs</string>
-    <string name="gp_signs_note">As on your gamepad</string>
+    <string name="gp_signs_note">As on your gamepad. RE 3 also gives games the RE 3 touch buttons</string>
     <string name="gp_choose">Button that selects</string>
     <string name="gp_hints">Button hints</string>
     <string name="gp_hints_note">A line at the bottom of the screen while you use a gamepad</string>
@@ -29,4 +29,15 @@
     <string name="about_project">Project page</string>
     <string name="about_report">Report a problem</string>
     <string name="about_licences">Licences</string>
+    <string name="hud_icon">Icon</string>
+    <string name="hud_reset_one">Default button</string>
+    <string name="hud_reset_all">Put every button back to its default?</string>
+    <string name="hud_skin_re3">Look: RE 3</string>
+    <string name="hud_skin_classic">Look: Classic</string>
+    <string name="hud_stick_left">Left stick</string>
+    <string name="hud_stick_right">Right stick</string>
+    <string name="hud_icon_default">Default</string>
+    <string name="hud_import">Import picture</string>
+    <string name="hud_import_failed">That picture could not be imported.</string>
+    <string name="hud_percent">%1$d%%</string>
 </resources>

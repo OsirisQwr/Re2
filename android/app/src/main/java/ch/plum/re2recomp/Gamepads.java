@@ -9,8 +9,8 @@ import java.util.List;
 
 /** Connected gamepads and the player's choices about their buttons in the launcher (as Machlator's). */
 final class Gamepads {
-    static final int XBOX = 0, PLAYSTATION = 1, NINTENDO = 2;
-    static final String[] STYLES = { "Xbox", "PlayStation", "Nintendo" };
+    static final int XBOX = 0, PLAYSTATION = 1, NINTENDO = 2, RE3 = 3;
+    static final String[] STYLES = { "Xbox", "PlayStation", "Nintendo", "RE 3" };
     private static final String STYLE = "pad_style";     // -1 = by the pad itself
     private static final String CHOOSE = "pad_choose";   // -1 = by the style, 0 = lower button, 1 = right button
     private static final String HINTS = "pad_hints";
@@ -44,7 +44,22 @@ final class Gamepads {
     }
 
     static int styleChoice(Context c) { return Look.prefs(c).getInt(STYLE, -1); }
-    static void setStyle(Context c, int v) { Look.prefs(c).edit().putInt(STYLE, v).apply(); }
+    static void setStyle(Context c, int v) {
+        Look.prefs(c).edit().putInt(STYLE, v).apply();
+        if (v != RE3) return;
+        // RE 3 is also the look of the touch HUD in every game, so it replaces a game's earlier choice
+        for (String game : new String[] { "re2", "re3", "re7", "re4" }) {
+            Look.prefs(c).edit().remove("pad_skin_" + game).apply();
+            GamePrefs.of(c, game).edit().remove("pad_skin_" + game).apply();
+        }
+    }
+
+    /** Whether the game's touch HUD shows the RE3 picture buttons: its own choice, else RE3 or the "RE 3" sign style. */
+    static boolean pictureHud(Context c, android.content.SharedPreferences prefs, String game) {
+        String skin = Launcher.perGame(prefs, "pad_skin", game);
+        if (!skin.isEmpty()) return "icons".equals(skin);
+        return "re3".equals(game) || styleChoice(c) == RE3;
+    }
 
     /** The chosen style, or the maker of the first pad (USB ids: 054c Sony, 057e Nintendo). */
     static int style(Context c) {

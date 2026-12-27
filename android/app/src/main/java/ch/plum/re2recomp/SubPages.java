@@ -60,8 +60,11 @@ final class SubPages {
         String automatic = a.getString(R.string.o_auto);
         int chosen = Gamepads.styleChoice(a);
         g.addView(choice(a, R.string.gp_signs, a.getString(R.string.gp_signs_note),
-                new String[] { automatic, Gamepads.STYLES[0], Gamepads.STYLES[1], Gamepads.STYLES[2] }, chosen + 1,
-                i -> Gamepads.setStyle(a, i - 1)));
+                new String[] { automatic, Gamepads.STYLES[0], Gamepads.STYLES[1], Gamepads.STYLES[2], Gamepads.STYLES[3] },
+                chosen + 1, i -> Gamepads.setStyle(a, i - 1)));
+        Orion.Row edit = Orion.row(a, a.getString(R.string.gp_touch_layout), a.getString(R.string.pad_edit), "›", null,
+                () -> HudEditorActivity.open(a));
+        g.addView(edit.view);
         int style = Gamepads.style(a);
         g.addView(choice(a, R.string.gp_choose, null, new String[] { Gamepads.sign(style, 0), Gamepads.sign(style, 1) },
                 Gamepads.eastChooses(a) ? 1 : 0, i -> Gamepads.setEastChooses(a, i == 1)));
@@ -88,7 +91,6 @@ final class SubPages {
         }
         add(a, into, what);
         add(a, into, note(a, R.string.gp_in_games));
-        add(a, into, Orion.button(a, a.getString(R.string.gp_touch_layout), false, () -> a.openGame(Launcher.TAB_CONTROLS)));
     }
 
     static TextView badge(android.content.Context c, String sign) {

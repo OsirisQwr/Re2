@@ -767,7 +767,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_TOUCH, next).apply();
             updateSettingButtons();
         });
-        TextView editPad = settingRow(ctl, this::editShoulders);
+        TextView editPad = settingRow(ctl, () -> HudEditorActivity.open(this));
         editPad.setText(R.string.pad_edit);
         gyroBtn = settingRow(ctl, () -> {
             SharedPreferences p = gp();
@@ -1024,71 +1024,6 @@ public class Launcher extends Activity {
         }
     }
 
-    private void editShoulders() {
-        android.app.Dialog dialog = new android.app.Dialog(this,
-                android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
-        SharedPreferences prefs = gp();
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff0b0c0f);
-        android.widget.FrameLayout preview = new android.widget.FrameLayout(this);
-        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
-        PadView pad = new PadView(this, "on", PadView.loadPositions(prefs), true);
-        pad.setBackgroundColor(0xff20242a);
-        preview.addView(pad, new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
-        // Fit the full game aspect ratio above the controls without stretching the hit areas.
-        preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (root.getHeight() == 0) return;
-            int width = Math.round(root.getWidth() * (float)v.getHeight() / root.getHeight());
-            if (width > 0 && pad.getLayoutParams().width != width) {
-                ViewGroup.LayoutParams params = pad.getLayoutParams();
-                params.width = width;
-                pad.setLayoutParams(params);
-            }
-        });
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(12), dp(4), dp(12), dp(4));
-        TextView hint = new TextView(this);
-        hint.setText(R.string.pad_hint);
-        hint.setTextColor(Orion.AMBER);
-        bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView smaller = Orion.button(this, "", false, null), larger = Orion.button(this, "", false, null);
-        smaller.setText(R.string.pad_minus);
-        larger.setText(R.string.pad_plus);
-        smaller.setContentDescription(getString(R.string.pad_smaller));
-        larger.setContentDescription(getString(R.string.pad_larger));
-        TextView size = new TextView(this);
-        size.setGravity(android.view.Gravity.CENTER);
-        size.setTextColor(0xffffffff);
-        bar.addView(smaller, dp(52), dp(52));
-        bar.addView(size, dp(82), -2);
-        bar.addView(larger, dp(52), dp(52));
-        pad.onSelectionChanged(() -> {
-            size.setText(getString(R.string.pad_size, pad.selectionLabel(), pad.sizePercent()));
-            smaller.setEnabled(pad.sizePercent() > ShoulderLayout.MIN);
-            larger.setEnabled(pad.sizePercent() < ShoulderLayout.MAX);
-            hint.setText(R.string.pad_hint);
-        });
-        smaller.setOnClickListener(v -> { if (!pad.resize(-10)) hint.setText(R.string.pad_blocked); });
-        larger.setOnClickListener(v -> { if (!pad.resize(10)) hint.setText(R.string.pad_blocked); });
-        TextView reset = Orion.button(this, "", false, null), cancel = Orion.button(this, "", false, null), save = Orion.button(this, "", true, null);
-        reset.setText(R.string.pad_reset);
-        cancel.setText(R.string.btn_cancel);
-        save.setText(R.string.pad_save);
-        reset.setOnClickListener(v -> pad.resetPositions());
-        cancel.setOnClickListener(v -> dialog.dismiss());
-        save.setOnClickListener(v -> { pad.savePositions(prefs); dialog.dismiss(); });
-        bar.addView(reset);
-        bar.addView(cancel);
-        bar.addView(save);
-        root.addView(bar);
-        dialog.setContentView(root);
-        dialog.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        dialog.show();
-    }
-
     private void startGame() {
         SharedPreferences p = gp();
         launchGame(p);
@@ -1104,7 +1039,9 @@ public class Launcher extends Activity {
         i.putExtra("gfx_preset", p.getString(PREF_PRESET, defaultPreset()));
         i.putExtra("fps_cap", p.getInt(PREF_FPS, defaultFps()));
         i.putExtra(PREF_PERF, p.getBoolean(PREF_PERF, !isLowRamDevice()));
-        i.putExtra(PadView.POSITION_KEY, PadView.loadPositions(p));
+        i.putExtra(PadView.LAYOUT_CLASSIC, PadView.loadLayout(p, PadView.LAYOUT_CLASSIC));
+        i.putExtra(PadView.LAYOUT_ICONS, PadView.loadLayout(p, PadView.LAYOUT_ICONS));
+        i.putExtra("hud_pictures", Gamepads.pictureHud(this, p, selected(this)));
         i.putExtra("touch_mode", p.getString(PREF_TOUCH, "auto"));
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
         if (cd != null) {

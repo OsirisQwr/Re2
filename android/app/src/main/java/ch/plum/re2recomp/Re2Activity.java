@@ -41,6 +41,7 @@ import java.io.InputStream;
  */
 public class Re2Activity extends SDLActivity {
     private PadView padView;
+    private Boolean hudPictures;   // as the launcher saw it; this process may still hold old preferences
     private SnowView snowView;
     private String touchMode = "auto";
     private SharedPreferences gamePrefs;
@@ -177,6 +178,16 @@ public class Re2Activity extends SDLActivity {
 
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
 
+    /** Play on a game that is still running: take over the HUD as edited since, without restarting the game. */
+    @Override protected void onNewIntent(android.content.Intent in) {
+        super.onNewIntent(in);
+        String classic = in.getStringExtra(PadView.LAYOUT_CLASSIC), pictures = in.getStringExtra(PadView.LAYOUT_ICONS);
+        if (padView == null || classic == null || pictures == null) return;
+        if (in.hasExtra("hud_pictures")) hudPictures = in.getBooleanExtra("hud_pictures", false);
+        padView.setLayouts(classic, pictures);
+        applyPadStyle();
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (mSurface == null) return;
@@ -192,9 +203,12 @@ public class Re2Activity extends SDLActivity {
             gradeLayer.set(gradePreset(), gradeStrength());
             mLayout.addView(gradeLayer,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            float[] positions = in == null ? null : in.getFloatArrayExtra(PadView.POSITION_KEY);
+            String classic = in == null ? null : in.getStringExtra(PadView.LAYOUT_CLASSIC);
+            String pictures = in == null ? null : in.getStringExtra(PadView.LAYOUT_ICONS);
             padView = new PadView(this, touchMode,
-                    positions != null ? positions : PadView.loadPositions(prefs), false);
+                    classic != null ? classic : PadView.loadLayout(prefs, PadView.LAYOUT_CLASSIC),
+                    pictures != null ? pictures : PadView.loadLayout(prefs, PadView.LAYOUT_ICONS), false);
+            if (in != null && in.hasExtra("hud_pictures")) hudPictures = in.getBooleanExtra("hud_pictures", false);
             applyPadStyle();
             mLayout.addView(padView,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -768,9 +782,7 @@ public class Re2Activity extends SDLActivity {
 
     private void applyPadStyle() {
         if (padView == null) return;
-        String skin = Launcher.perGame(gamePrefs, "pad_skin", gameId());
-        // RE3 starts with the picture buttons; the others keep the lettered pad unless chosen
-        boolean icons = skin.isEmpty() ? "re3".equals(gameId()) : "icons".equals(skin);
+        boolean icons = hudPictures != null ? hudPictures : Gamepads.pictureHud(this, gamePrefs, gameId());
         padView.style(padPercent("pad_opacity") / 100f, padPercent("pad_size") / 100f, "re3".equals(gameId()), icons);
     }
 

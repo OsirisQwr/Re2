@@ -32,7 +32,7 @@
     <string name="touch_auto">Otomatis (sembunyi saat pakai gamepad)</string>
     <string name="touch_on">Selalu tampil</string>
     <string name="touch_off">Mati</string>
-    <string name="pad_edit">Pindah atau ubah ukuran LT, RT, LB, RB</string>
+    <string name="pad_edit">Pindah atau ubah ukuran tombol dan stik</string>
     <string name="perf_mode">Mode performa</string>
     <string name="perf_mode_sub">Tanpa batas FPS, grafis rendah dengan FSR Performance, semua core CPU. Lebih buram dan panas.</string>
     <string name="o_perf_detail">Batas frame langsung dibuka. Grafis rendah dan FSR berlaku setelah game dimulai ulang.</string>

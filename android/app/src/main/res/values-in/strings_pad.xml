@@ -7,7 +7,7 @@
     <string name="gp_on">%1$s terhubung</string>
     <string name="gp_off">%1$s terputus</string>
     <string name="gp_signs">Tanda tombol</string>
-    <string name="gp_signs_note">Sesuai gamepad Anda</string>
+    <string name="gp_signs_note">Sesuai gamepad Anda. RE 3 juga memakai tombol sentuh ala RE 3 di game</string>
     <string name="gp_choose">Tombol untuk memilih</string>
     <string name="gp_hints">Petunjuk tombol</string>
     <string name="gp_hints_note">Baris di bawah layar saat memakai gamepad</string>
@@ -29,4 +29,15 @@
     <string name="about_project">Halaman proyek</string>
     <string name="about_report">Laporkan masalah</string>
     <string name="about_licences">Lisensi</string>
+    <string name="hud_icon">Ikon</string>
+    <string name="hud_reset_one">Reset tombol ini</string>
+    <string name="hud_reset_all">Kembalikan semua tombol ke posisi awal?</string>
+    <string name="hud_skin_re3">Gaya: RE 3</string>
+    <string name="hud_skin_classic">Gaya: Klasik</string>
+    <string name="hud_stick_left">Stik kiri</string>
+    <string name="hud_stick_right">Stik kanan</string>
+    <string name="hud_icon_default">Bawaan</string>
+    <string name="hud_import">Impor gambar</string>
+    <string name="hud_import_failed">Gambar itu tidak bisa diimpor.</string>
+    <string name="hud_percent">%1$d%%</string>
 </resources>

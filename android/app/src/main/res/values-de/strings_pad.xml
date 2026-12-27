@@ -7,7 +7,7 @@
     <string name="gp_on">%1$s verbunden</string>
     <string name="gp_off">%1$s getrennt</string>
     <string name="gp_signs">Tastenzeichen</string>
-    <string name="gp_signs_note">Wie auf deinem Gamepad</string>
+    <string name="gp_signs_note">Wie auf deinem Gamepad. RE 3 zeigt in Spielen auch die RE-3-Touchtasten</string>
     <string name="gp_choose">Taste zum Auswählen</string>
     <string name="gp_hints">Tastenhinweise</string>
     <string name="gp_hints_note">Eine Zeile am unteren Rand, während du ein Gamepad benutzt</string>
@@ -29,4 +29,15 @@
     <string name="about_project">Projektseite</string>
     <string name="about_report">Problem melden</string>
     <string name="about_licences">Lizenzen</string>
+    <string name="hud_icon">Symbol</string>
+    <string name="hud_reset_one">Taste zurücksetzen</string>
+    <string name="hud_reset_all">Alle Tasten auf den Standard zurücksetzen?</string>
+    <string name="hud_skin_re3">Stil: RE 3</string>
+    <string name="hud_skin_classic">Stil: Klassisch</string>
+    <string name="hud_stick_left">Linker Stick</string>
+    <string name="hud_stick_right">Rechter Stick</string>
+    <string name="hud_icon_default">Standard</string>
+    <string name="hud_import">Bild importieren</string>
+    <string name="hud_import_failed">Dieses Bild konnte nicht importiert werden.</string>
+    <string name="hud_percent">%1$d%%</string>
 </resources>
