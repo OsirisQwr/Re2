@@ -1585,13 +1585,38 @@ static void GetThreadContext_(CPU *c)
 }
 static void GetThreadId_(CPU *c) { RET(thread_tid(A(0))); }
 /* DuplicateHandle(GetCurrentThread()) is how threads hand out a real handle to themselves. */
+/* The object behind the calling thread, so that a handle duplicated from GetCurrentThread()
+ * reports the exit. A fresh object here stayed STILL_ACTIVE for ever: RE4's allocator keeps 64
+ * per-thread slots and reuses one only when its thread has exited, so after 64 threads it got
+ * slot -1 and wrote heap blocks over its own code. */
+static __thread wobj_t *t_self;                 /* threads not started by CreateThread */
+static pthread_key_t g_self_key;
+static pthread_once_t g_self_once = PTHREAD_ONCE_INIT;
+static void self_exited(void *p)
+{
+    wobj_t *o = p;
+    pthread_mutex_lock(&o->mu);
+    o->exited = 1;
+    wobj_wake_unlock(o, 1, 1);
+}
+static void self_key_init(void) { pthread_key_create(&g_self_key, self_exited); }
+static wobj_t *current_thread_obj(void)
+{
+    if (t_thr) return t_thr->obj;               /* thread_main marks it exited */
+    if (!t_self) {
+        t_self = wobj_alloc(H_THREAD);
+        t_self->tid = w64_thread_id();
+        t_self->linux_tid = (pid_t)syscall(SYS_gettid);
+        pthread_once(&g_self_once, self_key_init);
+        pthread_setspecific(g_self_key, t_self);
+    }
+    return t_self;
+}
 static void DuplicateHandle_(CPU *c)
 {
     uint64_t src = A(1), out = A(3);
     if (src == (uint64_t)-2) {
-        wobj_t *o = wobj_alloc(H_THREAD);
-        o->tid = w64_thread_id();
-        if (out) wr64(out, w64_handle_new(H_THREAD, o));
+        if (out) wr64(out, w64_handle_new(H_THREAD, current_thread_obj()));
         RET(1);
     }
     if (out) wr64(out, src);
