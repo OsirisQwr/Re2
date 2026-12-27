@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (RE4 graphics settings)
+
+- RE4 applies the launcher's graphics preset and resolution (as internal Image Quality; output stays 1920x1080). Not yet verified on a device.
+- RE4 in Performance mode no longer forces `TU_DEBUG=sysmem`.
+- The diagnostic header shows the real FPS cap (0 = none).
+
 ## Unreleased (RE4 hang diagnostics)
 
 - RE4 logs every guest thread (current import, its arguments, stack addresses) every 15 s, to find the black-screen hang. This does not fix the hang.
