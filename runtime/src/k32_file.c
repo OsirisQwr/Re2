@@ -251,6 +251,16 @@ static void settings_defaults(const char *path)
     w64_log("[lowmem] %s: texture_scale_big 0.5, curve_resolution 2.5, soundeffect_cache 64 MB, antialias 0", path);
 }
 
+/* what the game really reads for mods: loose natives files (found or missing) and patch PAKs */
+static void log_mod_open(const char *path, int ok)
+{
+    static int found, missing, paks;
+    if (strcasestr(path, "/natives/")) {
+        if (ok && strstr(path, "/game_overlay/")) { if (found++ < 40) w64_log("[modfile] opened %s", path); }
+        else if (!ok) { if (missing++ < 80) w64_log("[modfile] MISSING %s", path); }
+    } else if (ok && strcasestr(path, ".pak.patch_") && paks++ < 16) w64_log("[modfile] patch %s", path);
+}
+
 static uint64_t open_file(const char *path, uint32_t access, uint32_t disp, uint32_t flags)
 {
     size_t pl = strlen(path);
@@ -297,14 +307,15 @@ static uint64_t open_file(const char *path, uint32_t access, uint32_t disp, uint
     switch (disp) {
     case 1: if (exists) { w64_set_last_error(ERROR_FILE_EXISTS); return INVALID_HANDLE; } of |= O_CREAT | O_EXCL; break;
     case 2: of |= O_CREAT | O_TRUNC; break;
-    case 3: if (!exists) { w64_set_last_error(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE; } break;
+    case 3: if (!exists) { log_mod_open(path, 0); w64_set_last_error(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE; } break;
     case 4: of |= O_CREAT; break;
     case 5: if (!exists) { w64_set_last_error(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE; } of |= O_TRUNC; break;
     }
     if (of & O_CREAT) mkdirs_for(path);
     int fd = open(path, of | O_CLOEXEC, 0666);
     if (fd < 0 && (of & O_ACCMODE) == O_RDWR && errno == EACCES) fd = open(path, (of & ~O_ACCMODE) | O_RDONLY | O_CLOEXEC, 0666);
-    if (fd < 0) { w64_set_last_error(errno_to_win(errno)); return INVALID_HANDLE; }
+    if (fd < 0) { int e = errno; log_mod_open(path, 0); w64_set_last_error(errno_to_win(e)); return INVALID_HANDLE; }
+    log_mod_open(path, 1);
     fobj_t *o = calloc(1, sizeof *o); o->fd = fd; snprintf(o->path, sizeof o->path, "%s", path);
     w64_set_last_error(exists && (disp == 2 || disp == 4) ? ERROR_ALREADY_EXISTS : 0);
     if (w64_trace) w64_log("[file] open %s -> fd %d", path, fd);
@@ -333,6 +344,13 @@ static void CreateFileA_(CPU *c)
     RET(open_file(p, AU(1), AU(4), AU(5)));
 }
 
+/* Windows signals OVERLAPPED.hEvent when the transfer ends; a loader waiting on it would hang otherwise */
+static void overlapped_done(uint64_t ov)
+{
+    void w64_signal_event(uint64_t h);
+    uint64_t ev = rd64(ov + 24) & ~1ull;
+    if (ev) w64_signal_event(ev);
+}
 static void ReadFile_(CPU *c)
 {
     fobj_t *o = fobj(A(0));
@@ -342,7 +360,7 @@ static void ReadFile_(CPU *c)
     if (ov) {
         off_t off = (off_t)(rd32(ov + 16) | ((uint64_t)rd32(ov + 20) << 32));
         n = pread(o->fd, AP(1), AU(2), off);
-        if (n >= 0) { wr64(ov, 0); wr64(ov + 8, (uint64_t)n); }
+        if (n >= 0) { wr64(ov, 0); wr64(ov + 8, (uint64_t)n); overlapped_done(ov); }
     } else {
         n = read(o->fd, AP(1), AU(2));
     }
@@ -385,6 +403,7 @@ static void WriteFile_(CPU *c)
     } else if (ov) {
         off_t off = (off_t)(rd32(ov + 16) | ((uint64_t)rd32(ov + 20) << 32));
         n = pwrite(o->fd, AP(1), AU(2), off);
+        if (n >= 0) { wr64(ov, 0); wr64(ov + 8, (uint64_t)n); overlapped_done(ov); }
     } else {
         n = write(o->fd, AP(1), AU(2));
     }
