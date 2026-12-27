@@ -301,6 +301,15 @@ public class Re2Activity extends SDLActivity {
             }
         }
 
+        /* CPU preset: how strictly the JIT keeps x86 memory ordering (each level has its own code cache). */
+        String cpu = Launcher.perGame(prefs, Launcher.PREF_CPU_PRESET, gameId());
+        if (!cpu.isEmpty()) nativeSetenv("SE64_JIT_TSO", "stability".equals(cpu) ? "3"
+                : "compatibility".equals(cpu) ? "2" : "intermediate".equals(cpu) ? "1" : "0");
+        String vkVer = Launcher.perGame(prefs, Launcher.PREF_VK_VER, gameId());
+        if (!vkVer.isEmpty()) nativeSetenv("MESA_VK_VERSION_OVERRIDE", vkVer);   // Mesa/Turnip drivers only
+        String level = Launcher.perGame(prefs, Launcher.PREF_FL, gameId());
+        if ("re4".equals(gameId()) && !level.isEmpty()) nativeSetenv("VKD3D_FEATURE_LEVEL", level);
+
         /* Per-game overrides, set last so they win over the choices above. */
         int vram = prefs.getInt(Launcher.PREF_VRAM, 0);
         if (vram > 0) nativeSetenv("HP_VRAM_GB", String.valueOf(vram));

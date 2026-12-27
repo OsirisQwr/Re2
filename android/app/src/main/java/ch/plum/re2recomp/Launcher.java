@@ -43,6 +43,13 @@ public class Launcher extends Activity {
     static final String PREF_VRAM = "vram_gb";     // 0 = automatic
     static final String PREF_TU = "tu_mode";       // "" = automatic, sysmem, gmem
     static final String PREF_ENV = "env_vars";     // NAME=VALUE, one per line
+    static final String PREF_CPU_PRESET = "cpu_preset", PREF_VK_VER = "vk_version", PREF_FL = "vkd3d_fl";
+
+    /** Stored per game. Only RE4 starts with Vulkan 1.3 and feature level 12_1. */
+    static String perGame(SharedPreferences p, String key, String game) {
+        String def = !"re4".equals(game) ? "" : PREF_VK_VER.equals(key) ? "1.3" : PREF_FL.equals(key) ? "12_1" : "";
+        return p.getString(key + "_" + game, def);
+    }
     static final String PREF_GYRO = "gyro_aim";    // boolean
     static final String PREF_GYRO_SENS = "gyro_sens"; // 1..10
 
@@ -212,6 +219,23 @@ public class Launcher extends Activity {
 
 
     /** A tappable row of the settings cards; the text is set by updateSettingButtons() and friends. */
+    private void choiceRow(LinearLayout into, String title, String key, String[] values, String[] names) {
+        String game = selected(this);
+        TextView t = settingRow(into, () -> {});
+        Runnable show = () -> {
+            String now = perGame(gp(), key, game);
+            for (int i = 0; i < values.length; i++) if (values[i].equals(now)) t.setText(title + ": " + names[i]);
+        };
+        t.setOnClickListener(x -> {
+            String now = perGame(gp(), key, game);
+            int at = 0;
+            for (int i = 0; i < values.length; i++) if (values[i].equals(now)) at = i;
+            gp().edit().putString(key + "_" + game, values[(at + 1) % values.length]).apply();
+            show.run();
+        });
+        show.run();
+    }
+
     private TextView settingRow(LinearLayout into, Runnable onClick) {
         TextView t = Orion.dimmable(this, "", 14, Orion.INK, false);
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -673,6 +697,15 @@ public class Launcher extends Activity {
                     .setNegativeButton(android.R.string.cancel, null).show();
         });
         extras.run();
+        choiceRow(gfx, "Preset CPU (gaya FEXCore)", PREF_CPU_PRESET,
+                new String[] { "", "stability", "compatibility", "intermediate", "performance" },
+                new String[] { "Otomatis", "Stability", "Compatibility", "Intermediate", "Performance" });
+        choiceRow(gfx, "Versi Vulkan", PREF_VK_VER,
+                new String[] { "", "1.1", "1.2", "1.3" }, new String[] { "Otomatis", "1.1", "1.2", "1.3" });
+        if ("re4".equals(selected(this)))
+            choiceRow(gfx, "VKD3D feature level", PREF_FL,
+                    new String[] { "", "11_0", "11_1", "12_0", "12_1" },
+                    new String[] { "Otomatis", "11.0", "11.1", "12.0", "12.1" });
         String id = selected(this);
         LinearLayout own = Orion.group(this, null);
         own.addView(Orion.switchRow(this, getString(R.string.own_settings), getString(R.string.own_settings_desc),
@@ -1080,7 +1113,8 @@ public class Launcher extends Activity {
                 + "|" + p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto")
                 + "|" + p.getInt(PREF_UPSCALE, -1) + "|" + p.getInt(PREF_CPUS, 0)
                 + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p)
-                + "|" + p.getInt(PREF_VRAM, 0) + "|" + p.getString(PREF_TU, "") + "|" + p.getString(PREF_ENV, "");
+                + "|" + p.getInt(PREF_VRAM, 0) + "|" + p.getString(PREF_TU, "") + "|" + p.getString(PREF_ENV, "") + "|" + perGame(p, PREF_CPU_PRESET, game)
+                + "|" + perGame(p, PREF_VK_VER, game) + "|" + perGame(p, PREF_FL, game);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (now.equals(Look.prefs(this).getString("launched_" + game, ""))) return;
         String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"
