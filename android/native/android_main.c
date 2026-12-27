@@ -13,6 +13,7 @@
 #include <jni.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
 #include <ucontext.h>
@@ -189,8 +190,87 @@ static void log_fault_context(const void *uc, uint64_t addr)
 #endif
 }
 
+/* RE4 code watch. The game image ends up with heap data written over its code (jump tables there
+ * then send the game to addresses such as 0x141000000). Keep .text read-only: the first write to
+ * each page faults, is logged with who did it, the page is made writable again and the write is
+ * retried, so the game behaves as before. */
+static uint64_t g_code_lo, g_code_hi, g_code_page;
+static void code_watch_arm(uint64_t lo, uint64_t hi)
+{
+    uint64_t pg = (uint64_t)sysconf(_SC_PAGESIZE);
+    lo = (lo + pg - 1) & ~(pg - 1);
+    hi &= ~(pg - 1);
+    if (mprotect((void *)(uintptr_t)lo, hi - lo, PROT_READ)) { w64_log("[code-watch] mprotect failed, not armed"); return; }
+    g_code_page = pg; g_code_lo = lo; g_code_hi = hi;
+    w64_log("[code-watch] armed %#llx..%#llx", (unsigned long long)lo, (unsigned long long)hi);
+}
+
+static void code_watch_report(unsigned n, uint64_t a, void *uc)
+{
+    void *hpc = NULL;
+#if defined(__aarch64__)
+    const mcontext_t *mc = &((const ucontext_t *)uc)->uc_mcontext;
+    hpc = (void *)(uintptr_t)mc->pc;
+#else
+    (void)uc;
+#endif
+    Dl_info dli;
+    memset(&dli, 0, sizeof dli);
+    int host = hpc && dladdr(hpc, &dli);
+    uint64_t gva = 0;
+    size_t goff = 0;
+#ifdef W64_LAZY_JIT
+    extern uint64_t w64_jit_lookup_host_pc(size_t host_pc, size_t *off_out);
+    if (hpc) gva = w64_jit_lookup_host_pc((size_t)(uintptr_t)hpc, &goff);
+#endif
+    w64_log("[code-write] #%u addr %#llx by guest_fn %#llx+%#zx host %s %s last_hostfn %s", n,
+            (unsigned long long)a, (unsigned long long)gva, goff,
+            host && dli.dli_fname ? dli.dli_fname : "?", host && dli.dli_sname ? dli.dli_sname : "?",
+            w64_current_hostfn());
+#if defined(__aarch64__)
+    for (int i = 0; i < 28; i += 4)
+        w64_log("[code-write]   x%d %#llx %#llx %#llx %#llx", i, (unsigned long long)mc->regs[i],
+                (unsigned long long)mc->regs[i + 1], (unsigned long long)mc->regs[i + 2],
+                (unsigned long long)mc->regs[i + 3]);
+#endif
+    if (!w64_teb) return;
+    CPU t = *w64_cpu();                 /* a copy: the running state must not be touched */
+#ifdef W64_LAZY_JIT
+    void w64_jit_sync_fault(CPU *c);
+    w64_jit_sync_fault(&t);
+#endif
+    w64_log("[code-write]   rip %#llx rax %#llx rcx %#llx rdx %#llx r8 %#llx r9 %#llx rbx %#llx rsi %#llx rdi %#llx",
+            (unsigned long long)t.rip, (unsigned long long)t.rax, (unsigned long long)t.rcx,
+            (unsigned long long)t.rdx, (unsigned long long)t.r8, (unsigned long long)t.r9,
+            (unsigned long long)t.rbx, (unsigned long long)t.rsi, (unsigned long long)t.rdi);
+    uint64_t sp = t.rsp, top = rd64((uint64_t)(uintptr_t)w64_teb + TEB_STACK_BASE);
+    for (int found = 0; found < 12 && sp + 8 <= top; sp += 8) {
+        uint64_t v = rd64(sp);
+        if (w64_module_by_va(v)) { w64_log("[code-write]   stack %#llx", (unsigned long long)v); found++; }
+    }
+}
+
+static int code_watch_fault(siginfo_t *si, void *uc)
+{
+    uint64_t a = (uint64_t)(uintptr_t)si->si_addr;
+    if (!g_code_page || si->si_code != SEGV_ACCERR || a < g_code_lo || a >= g_code_hi) return 0;
+    if (mprotect((void *)(uintptr_t)(a & ~(g_code_page - 1)), g_code_page, PROT_READ | PROT_WRITE)) return 0;
+    static unsigned count;
+    unsigned n = __atomic_fetch_add(&count, 1, __ATOMIC_RELAXED);
+    if (n < 64) code_watch_report(n, a, uc);
+    return 1;
+}
+
+void w64_watch_game_code(void)
+{
+#ifdef W64_GAME_RE4
+    code_watch_arm(0x140001000ull, 0x1479a9000ull);     /* .text of the logged re4.exe */
+#endif
+}
+
 static void on_fault(int sig, siginfo_t *si, void *uc)
 {
+    if (sig == SIGSEGV && si && code_watch_fault(si, uc)) return;
     void *hpc = NULL;
     unsigned long long lr = 0, sp = 0;
 #if defined(__aarch64__)
