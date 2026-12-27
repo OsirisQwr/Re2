@@ -256,7 +256,7 @@ static void log_mod_open(const char *path, int ok)
 {
     static int found, missing, paks;
     if (strcasestr(path, "/natives/")) {
-        if (ok && strstr(path, "/game_overlay/")) { if (found++ < 40) w64_log("[modfile] opened %s", path); }
+        if (ok && strstr(path, "/game_overlay/")) { if (found++ < 300) w64_log("[modfile] opened %s", path); }
         else if (!ok) { if (missing++ < 80) w64_log("[modfile] MISSING %s", path); }
     } else if (ok && strcasestr(path, ".pak.patch_") && paks++ < 16) w64_log("[modfile] patch %s", path);
 }
