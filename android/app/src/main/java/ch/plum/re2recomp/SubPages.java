@@ -65,6 +65,19 @@ final class SubPages {
         Orion.Row edit = Orion.row(a, a.getString(R.string.gp_touch_layout), a.getString(R.string.pad_edit), "›", null,
                 () -> HudEditorActivity.open(a));
         g.addView(edit.view);
+        String game = Launcher.selected(a);
+        android.content.SharedPreferences gp = GamePrefs.of(a, game);
+        String set = Launcher.perGame(gp, "look_sens", game);
+        int sens = set.isEmpty() ? 100 : Integer.parseInt(set);
+        Orion.Row look = Orion.row(a, "Sensitivitas analog R", "Ketuk untuk mengubah", sens + " %", null, null);
+        Orion.press(look.view, 0, 0, 14);
+        look.view.setFocusable(true);
+        look.view.setOnClickListener(v -> {
+            int next = sens >= 300 ? 50 : sens + 25;
+            gp.edit().putString("look_sens_" + game, String.valueOf(next)).apply();
+            a.rebuild();
+        });
+        g.addView(look.view);
         int style = Gamepads.style(a);
         g.addView(choice(a, R.string.gp_choose, null, new String[] { Gamepads.sign(style, 0), Gamepads.sign(style, 1) },
                 Gamepads.eastChooses(a) ? 1 : 0, i -> Gamepads.setEastChooses(a, i == 1)));

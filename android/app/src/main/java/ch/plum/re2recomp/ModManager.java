@@ -743,6 +743,8 @@ final class ModManager {
         }
         for (int i = 0; i < enabled.size(); i++) if (!matched.contains(i)) rep.noMatch.add(enabled.get(i).name);
 
+        writeReport(enabled, wanted, paks, priority, modPaks, pakOwner, rep);
+
         if (targets.isEmpty()) return;
         writeAtomic(journalFile, journal.toString());
         for (int i = 0; i < targets.size(); i++) {
@@ -753,6 +755,36 @@ final class ModManager {
             }
         }
         rep.invalidated = targets.size();
+    }
+
+    /** mods/report.txt goes into the exported log: which mod files really replace something in the game. */
+    private void writeReport(List<Mod> enabled, Map<Long, Integer> wanted, List<PakFile> paks, List<Integer> priority,
+                             List<File> modPaks, List<int[]> pakOwner, ApplyReport rep) throws IOException {
+        StringBuilder s = new StringBuilder();
+        for (Mod m : readIndex()) {
+            s.append(m.enabled ? "[ON]  " : "[OFF] ").append(m.name).append(" (").append(m.files).append(" file");
+            if (m.unsupported > 0) s.append(", ").append(m.unsupported).append(" DLL/Lua dilewati");
+            s.append(")\n");
+            int i = 0;
+            while (i < enabled.size() && !enabled.get(i).id.equals(m.id)) i++;
+            if (i == enabled.size()) continue;
+            int hit = 0, miss = 0;
+            StringBuilder lost = new StringBuilder();
+            for (String rel : filesOf(m)) {
+                if (rel.endsWith(".pak")) { s.append("  PAK ").append(rel).append('\n'); continue; }
+                long h = PakFile.pathHash(rel);
+                Integer winner = wanted.get(h);
+                if (winner == null || winner != i) continue;   // another mod or a foreign file has this path
+                boolean found = false;
+                for (int k = 0; k < paks.size() && !found; k++) found = priority.get(k) < 0 && paks.get(k).entries.containsKey(h);
+                if (found) hit++;
+                else if (++miss <= 8) lost.append("    tidak ada di game: ").append(rel).append('\n');
+            }
+            s.append("  menggantikan file game: ").append(hit).append(", tidak ada di game: ").append(miss).append('\n').append(lost);
+        }
+        s.append("PAK mod terpasang: ").append(modPaks.size()).append(", PAK game terkunci: ").append(rep.lockedPaks)
+                .append(", dilewati karena file sudah ada: ").append(rep.skippedForeign).append('\n');
+        writeAtomic(new File(root, "report.txt"), s.toString());
     }
 
     private void restorePaks() throws IOException {

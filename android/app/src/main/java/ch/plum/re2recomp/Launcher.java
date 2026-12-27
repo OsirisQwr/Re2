@@ -477,6 +477,8 @@ public class Launcher extends Activity {
     private void copyRuntimeLog() {
         StringBuilder sb = new StringBuilder();
         appendDiagnosticHeader(sb);
+        sb.append("--- mods ---\n");
+        appendTailFiltered(sb, new File(userDir(this), "mods/report.txt"), 32L * 1024L, "copy-log");
         File logFile = new File(userDir(this), "runtime.log");
         boolean hasLog = logFile.isFile() && logFile.length() > 0L;
         appendTailFiltered(sb, logFile, 256L * 1024L, "copy-log");
@@ -499,6 +501,8 @@ public class Launcher extends Activity {
         StringBuilder sb = new StringBuilder(65536);
         appendDiagnosticHeader(sb);
         File u = userDir(this);
+        sb.append("\n=== mods ===\n");
+        appendTailFiltered(sb, new File(u, "mods/report.txt"), 64L * 1024L, "export-log");
         sb.append("\n=== runtime.log ===\n");
         appendTailFiltered(sb, new File(u, "runtime.log"), 2L * 1024L * 1024L, "export-log");
 
@@ -769,6 +773,8 @@ public class Launcher extends Activity {
         });
         TextView editPad = settingRow(ctl, () -> HudEditorActivity.open(this));
         editPad.setText(R.string.pad_edit);
+        choiceRow(ctl, "Sensitivitas analog R", "look_sens", new String[] { "", "125", "150", "200", "250", "300", "50", "75" },
+                new String[] { "100 %", "125 %", "150 %", "200 %", "250 %", "300 %", "50 %", "75 %" });
         gyroBtn = settingRow(ctl, () -> {
             SharedPreferences p = gp();
             p.edit().putBoolean(PREF_GYRO, !p.getBoolean(PREF_GYRO, false)).apply();
@@ -1042,6 +1048,7 @@ public class Launcher extends Activity {
         i.putExtra(PadView.LAYOUT_CLASSIC, PadView.loadLayout(p, PadView.LAYOUT_CLASSIC));
         i.putExtra(PadView.LAYOUT_ICONS, PadView.loadLayout(p, PadView.LAYOUT_ICONS));
         i.putExtra("hud_pictures", Gamepads.pictureHud(this, p, selected(this)));
+        i.putExtra("look_sens", perGame(p, "look_sens", selected(this)));
         i.putExtra("touch_mode", p.getString(PREF_TOUCH, "auto"));
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
         if (cd != null) {

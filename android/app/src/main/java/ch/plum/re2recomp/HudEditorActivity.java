@@ -32,6 +32,8 @@ public class HudEditorActivity extends Activity {
     private TextView name, size, smaller, larger, icon, skin;
     private LinearLayout panel;
     private boolean panelLow;
+    private int sens = 100;
+    private TextView sensText;
 
     static void open(Context c) {
         c.startActivity(new Intent(c, HudEditorActivity.class).putExtra("game", Launcher.selected(c)));
@@ -53,6 +55,8 @@ public class HudEditorActivity extends Activity {
                 state != null ? state.getString("icons") : PadView.loadLayout(prefs, PadView.LAYOUT_ICONS), true);
         pad.setBackgroundColor(0xff20242a);
         applyStyle();
+        String set = Launcher.perGame(prefs, "look_sens", game);
+        sens = state != null ? state.getInt("sens") : set.isEmpty() ? 100 : Integer.parseInt(set);
 
         FrameLayout root = new FrameLayout(this);
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
@@ -94,6 +98,13 @@ public class HudEditorActivity extends Activity {
         });
         second.addView(skin);
 
+        LinearLayout look = row();
+        look.addView(button("−", () -> changeSens(-25)));
+        sensText = label(14);
+        look.addView(sensText);
+        look.addView(button("+", () -> changeSens(25)));
+        changeSens(0);
+
         LinearLayout third = row();
         third.addView(button(getString(R.string.pad_reset), this::confirmReset));
         third.addView(button("⇅", () -> {
@@ -106,6 +117,11 @@ public class HudEditorActivity extends Activity {
         TextView save = Orion.button(this, getString(R.string.pad_save), true, this::save);
         compact(save);
         third.addView(save, spaced());
+    }
+
+    private void changeSens(int by) {
+        sens = Math.max(25, Math.min(300, sens + by));
+        sensText.setText("Sensitivitas analog R " + sens + " %");
     }
 
     private LinearLayout row() {
@@ -232,6 +248,7 @@ public class HudEditorActivity extends Activity {
     private void save() {
         SharedPreferences.Editor e = prefs.edit();
         pad.saveLayouts(e);
+        e.putString("look_sens_" + game, String.valueOf(sens));
         // only a changed style is written, so that "automatic" stays automatic
         if (pictures != Gamepads.pictureHud(this, prefs, game))
             e.putString("pad_skin_" + game, pictures ? "icons" : "classic");
@@ -244,6 +261,7 @@ public class HudEditorActivity extends Activity {
         out.putString("classic", pad.classicText());
         out.putString("icons", pad.iconsText());
         out.putBoolean("pictures", pictures);
+        out.putInt("sens", sens);
         out.putInt("selected", pad.selectedIndex());
         out.putInt("iconTarget", iconTarget);
     }

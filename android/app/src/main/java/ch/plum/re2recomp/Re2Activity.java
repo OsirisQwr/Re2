@@ -183,6 +183,7 @@ public class Re2Activity extends SDLActivity {
         super.onNewIntent(in);
         String classic = in.getStringExtra(PadView.LAYOUT_CLASSIC), pictures = in.getStringExtra(PadView.LAYOUT_ICONS);
         if (padView == null || classic == null || pictures == null) return;
+        takeLookSens(in);
         if (in.hasExtra("hud_pictures")) hudPictures = in.getBooleanExtra("hud_pictures", false);
         padView.setLayouts(classic, pictures);
         applyPadStyle();
@@ -208,6 +209,7 @@ public class Re2Activity extends SDLActivity {
             padView = new PadView(this, touchMode,
                     classic != null ? classic : PadView.loadLayout(prefs, PadView.LAYOUT_CLASSIC),
                     pictures != null ? pictures : PadView.loadLayout(prefs, PadView.LAYOUT_ICONS), false);
+            takeLookSens(in);
             if (in != null && in.hasExtra("hud_pictures")) hudPictures = in.getBooleanExtra("hud_pictures", false);
             applyPadStyle();
             mLayout.addView(padView,
@@ -780,9 +782,16 @@ public class Re2Activity extends SDLActivity {
         applyPadStyle();
     }
 
+    /** The launcher's current sensitivity: this process may still hold old preferences. */
+    private void takeLookSens(android.content.Intent in) {
+        String v = in == null ? null : in.getStringExtra("look_sens");
+        if (v != null && gamePrefs != null) gamePrefs.edit().putString("look_sens_" + gameId(), v).apply();
+    }
+
     private void applyPadStyle() {
         if (padView == null) return;
         boolean icons = hudPictures != null ? hudPictures : Gamepads.pictureHud(this, gamePrefs, gameId());
+        padView.sensitivity(padPercent("look_sens") / 100f);
         padView.style(padPercent("pad_opacity") / 100f, padPercent("pad_size") / 100f, "re3".equals(gameId()), icons);
     }
 

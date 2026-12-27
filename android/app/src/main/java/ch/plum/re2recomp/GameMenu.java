@@ -521,5 +521,6 @@ final class GameMenu extends FrameLayout {
         add(note, 8);
         padSlider(c, "Transparansi tombol", "pad_opacity", 15, 100);
         padSlider(c, "Ukuran tombol", "pad_size", 80, 130);
+        padSlider(c, "Sensitivitas analog R", "look_sens", 25, 300);
     }
 }

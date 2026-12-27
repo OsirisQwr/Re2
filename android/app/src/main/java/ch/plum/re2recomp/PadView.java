@@ -63,6 +63,10 @@ public class PadView extends View {
     private int held;
     /* RE3 right "analog": a touchpad. The game reads no mouse, so finger speed drives the right stick. */
     private int lookId = -1, idleTicks;
+    private float lookSens = 1f;
+
+    /** Right "analog" sensitivity, 1 = 100 %. */
+    void sensitivity(float s) { lookSens = s; }
     private float dragX, dragY;
     private boolean ticking;
     private final Runnable lookTick = new Runnable() {
@@ -72,7 +76,7 @@ public class PadView extends View {
             if (d > 0.5f) {
                 idleTicks = 0;
                 // full tilt at 3.5 % of the screen height per tick; start above the game's dead zone
-                float m = .27f + .73f * Math.min(1f, d / (getHeight() * .035f));
+                float m = .27f + .73f * Math.min(1f, d * lookSens / (getHeight() * .035f));
                 rx = x / d * m; ry = -y / d * m;
                 send();
             } else if (++idleTicks >= 3) {   // the finger rests or left: the camera stops
@@ -710,7 +714,8 @@ public class PadView extends View {
                 if (rsMoved && re3) {
                     dragX += x - lookX; dragY += y - lookY;
                     if (!ticking) { ticking = true; idleTicks = 0; post(lookTick); }
-                } else if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN / getWidth(), (y - lookY) * LOOK_GAIN / getHeight());
+                } else if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN * lookSens / getWidth(),
+                        (y - lookY) * LOOK_GAIN * lookSens / getHeight());
                 lookX = x; lookY = y;
             }
         }
