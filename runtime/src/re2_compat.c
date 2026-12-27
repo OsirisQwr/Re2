@@ -1243,6 +1243,8 @@ static const uint8_t kGuidDisplayArrival[16] = {
 };
 static uint64_t re2_vram_budget_bytes(void)
 {
+    const char *gb = getenv("HP_VRAM_GB");       /* reported VRAM override (RE4) */
+    if (gb && atoi(gb) > 0) return (uint64_t)atoi(gb) << 30;
     const char *panvk = getenv("RE2_PANVK");
     if (panvk && panvk[0] == '1') {
         /* PanVK on Mali currently hits an mmap/VRAM ceiling near ~2.7 GiB; stay safely below it. */

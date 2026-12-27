@@ -462,7 +462,8 @@ static void CoCreateInstance_(CPU *c)
     if (geq(A(0), &CLSID_MMDeviceEnumerator)) {
         obj_t *e = new_obj(K_ENUM, sizeof(obj_t));
         wr64(A(4), (uint64_t)(uintptr_t)e);
-        w64_log("[wasapi] MMDeviceEnumerator created");
+        static int logged;              /* RE4 asks dozens of times a second */
+        if (!__atomic_exchange_n(&logged, 1, __ATOMIC_RELAXED)) w64_log("[wasapi] MMDeviceEnumerator created");
         RET(S_OK_);
     }
     w64_log("[com] CoCreateInstance(%s) refused", gstr(A(0)));

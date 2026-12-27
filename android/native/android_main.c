@@ -963,6 +963,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     if (rs) sscanf(rs, "%dx%d", &g_sw, &g_sh);
     if (g_sw < g_sh) { int t = g_sw; g_sw = g_sh; g_sh = t; }
 #if defined(W64_GAME_RE4)
+    setenv("HP_VRAM_GB", "16", 0);   /* "Max VRAM" in the game's menu; remove if Android kills the game */
     g_sw = 1920; g_sh = 1080;   /* RE4 lays out 1920x1080; a smaller surface showed only its top left part */
 #endif
     const char *fps_env = getenv("W64_FPS_CAP");

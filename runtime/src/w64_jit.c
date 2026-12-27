@@ -6,6 +6,9 @@
  */
 #ifdef W64_LAZY_JIT
 #define _GNU_SOURCE
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include "w64.h"
 #include "eh64.h"
 #include <stddef.h>
@@ -120,6 +123,17 @@ static inline void sync_se_to_w64(CPU *c, const SeCpu *sc)
 
 /* Match AOT do_cpuid() in cpu64.h (baseline x86-64 + SSE2, ECX=0) so Unity 6, IL2CPP,
  * CRT, and Burst take the exact verified baseline 128-bit SSE2 paths without SSE4.2/AVX. */
+/* CPU name for CPUID leaves 0x80000002..4 (48 bytes); RE4 shows "unknown" without it. */
+static void cpu_brand(char out[48])
+{
+    char soc[96] = "";
+#ifdef __ANDROID__
+    __system_property_get("ro.soc.model", soc);
+#endif
+    memset(out, 0, 48);
+    if (!strcmp(soc, "SM8750")) snprintf(out, 48, "Qualcomm Snapdragon 8 Elite (SM8750)");
+    else snprintf(out, 48, "ARM64 %.40s", soc);
+}
 static int32_t se_cpuid_cb(void *ctx, uint32_t leaf, uint32_t subleaf, uint32_t *out)
 {
     (void)ctx; (void)subleaf;
@@ -141,8 +155,16 @@ static int32_t se_cpuid_cb(void *ctx, uint32_t leaf, uint32_t subleaf, uint32_t 
                | (1u << 15) | (1u << 23) | (1u << 24) | (1u << 25) | (1u << 26);
         break;
     case 0x80000000u:
-        out[0] = 0x80000001u;
+        out[0] = 0x80000004u;
         break;
+    case 0x80000002u:
+    case 0x80000003u:
+    case 0x80000004u: {
+        char name[48];
+        cpu_brand(name);
+        memcpy(out, name + 16 * (leaf - 0x80000002u), 16);
+        break;
+    }
     case 0x80000001u:
         out[2] = 1u;
         out[3] = (1u << 29) | (1u << 20) | (1u << 11);

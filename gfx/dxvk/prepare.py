@@ -958,6 +958,9 @@ replace("src/dxgi/dxgi_adapter.cpp",
         "      const UINT64 kUmaMax = 8ull << 30;\n"
         "      if (pVideoMemoryInfo->Budget > kUmaMax)\n"
         "        pVideoMemoryInfo->Budget = kUmaMax;\n"
+        "      const char* hpGb = ::getenv(\"HP_VRAM_GB\");\n"
+        "      if (hpGb && ::atoi(hpGb) > 0)\n"
+        "        pVideoMemoryInfo->Budget = UINT64(::atoi(hpGb)) << 30;\n"
         "    }\n"
         "#endif\n"
         "    static bool s_loggedVmem = false;\n"
@@ -975,6 +978,9 @@ replace("src/dxgi/dxgi_adapter.cpp",
         "#ifdef __ANDROID__\n"
         "    if (deviceMemory > (8ull << 30))\n"
         "      deviceMemory = (8ull << 30);\n"
+        "    const char* hpGb = ::getenv(\"HP_VRAM_GB\");\n"
+        "    if (hpGb && ::atoi(hpGb) > 0)\n"
+        "      deviceMemory = UINT64(::atoi(hpGb)) << 30;\n"
         "#endif\n"
         "    pDesc->DedicatedVideoMemory           = deviceMemory;")
 

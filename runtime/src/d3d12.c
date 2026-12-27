@@ -231,6 +231,9 @@ static void load(void)
     snprintf(logp, sizeof logp, "%s/vkd3d.log", w64_userdir);
     unlink(logp);
     setenv("VKD3D_LOG_FILE", logp, 0);
+    /* keep compiled pipelines between launches, in the writable user folder */
+    setenv("VKD3D_SHADER_CACHE_PATH", w64_userdir, 0);
+    setenv("MESA_SHADER_CACHE_DIR", w64_userdir, 0);
     setenv("VKD3D_DEBUG", "warn", 0);
     setenv("VKD3D_SHADER_DEBUG", "warn", 0);
     /* use the driver chosen in the launcher (needs the hook added by tools/build_vkd3d_android.sh) */
