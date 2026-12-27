@@ -238,12 +238,62 @@ public class Launcher extends Activity {
     }
 
     private TextView settingRow(LinearLayout into, Runnable onClick) {
-        TextView t = Orion.dimmable(this, "", 14, Orion.INK, false);
-        t.setPadding(dp(14), dp(12), dp(14), dp(12));
-        Orion.press(t, 0, 0, 14);
+        // "Title: value" is shown as a small title with the value large below it
+        TextView t = new TextView(this) {
+            @Override public void setText(CharSequence s, BufferType type) {
+                int at = s == null ? -1 : s.toString().indexOf(": ");
+                if (at > 0) {
+                    android.text.SpannableString two = new android.text.SpannableString(
+                            s.subSequence(0, at) + "\n" + s.subSequence(at + 2, s.length()));
+                    two.setSpan(new android.text.style.RelativeSizeSpan(0.85f), 0, at, 0);
+                    two.setSpan(new android.text.style.ForegroundColorSpan(Orion.INK_SOFT), 0, at, 0);
+                    two.setSpan(new android.text.style.ForegroundColorSpan(Orion.AMBER), at + 1, two.length(), 0);
+                    super.setText(two, BufferType.SPANNABLE);
+                } else super.setText(s, type);
+            }
+            @Override public void setEnabled(boolean e) { super.setEnabled(e); setAlpha(e ? 1f : 0.4f); }
+        };
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setTextColor(Orion.INK);
+        t.setTypeface(Orion.face(this, false));
+        t.setLineSpacing(dp(3), 1f);
+        t.setPadding(dp(16), dp(12), dp(16), dp(12));
+        Orion.bounce(t);
+        t.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((Orion.INK & 0x00FFFFFF) | 0x26000000),
+                Orion.glass(this, 16), null));
         t.setOnClickListener(v -> { if (t.isEnabled()) onClick.run(); });
-        into.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(6), dp(4), dp(6), dp(4));
+        into.addView(t, lp);
         return t;
+    }
+
+    /** Back to the defaults, or the suggested settings, for the selected game only (it gets its own settings). */
+    private void applySettings(boolean recommended) {
+        String game = selected(this);
+        if (!GamePrefs.own(this, game)) GamePrefs.setOwn(this, game, true);
+        SharedPreferences.Editor e = gp().edit();
+        for (String k : new String[] { PREF_PRESET, PREF_RES, PREF_FPS, Re2Activity.PREF_LIVE_FPS, PREF_PERF, PREF_UPSCALE,
+                PREF_CPUS, PREF_VRAM, PREF_TU, PREF_ENV, PREF_FRAMEGEN }) e.remove(k);
+        for (String k : new String[] { PREF_CPU_PRESET, PREF_VK_VER, PREF_FL, "interlaced", "frame_queue", "shader_threads" })
+            e.remove(k + "_" + game);
+        if (recommended) {
+            boolean low = isLowRamDevice(), heavy = "re4".equals(game);
+            e.putString(PREF_PRESET, low ? "low" : "balanced")
+                    .putString(PREF_RES, "720")
+                    // RE4 (Direct3D 12) has no frame limiter here; RE7 is steadier at 30
+                    .putInt(PREF_FPS, low || "re7".equals(game) ? 30 : 60)
+                    .putBoolean(PREF_PERF, false);   // performance mode forces low graphics and runs hot
+            if (heavy) e.putString(PREF_CPU_PRESET + "_" + game, "intermediate");
+        }
+        e.commit();
+        // write the game's graphics file again, even when it was changed inside the game
+        new File(userDir(this), ".cfg_re4_v2").delete();
+        new File(userDir(this), ".cfg_re2_v8").delete();
+        android.widget.Toast.makeText(this, recommended ? "Setingan rekomendasi diterapkan" : "Kembali ke setingan default",
+                android.widget.Toast.LENGTH_SHORT).show();
+        recreate();
     }
 
     private void immersive() {
@@ -844,7 +894,19 @@ public class Launcher extends Activity {
         card.addView(cancelBtn);
         page.addView(card, Orion.stack(this, 12));
 
-        LinearLayout[][] panels = { { own, gfx }, { fgGroup }, { vk }, { ctl }, { saveGroup }, { tools }, { about } };
+        LinearLayout quick = Orion.group(this, "Setingan cepat");
+        TextView hint = Orion.text(this, "re4".equals(id)
+                ? "Rekomendasi RE4: 720p, Seimbang, CPU Intermediate, mode performa mati. Jika crash, ubah Preset CPU ke Compatibility."
+                : "Rekomendasi: 720p, mode performa mati, grafik dan FPS disesuaikan dengan game dan RAM.",
+                12, Orion.INK_SOFT, false);
+        hint.setPadding(dp(14), dp(4), dp(14), dp(4));
+        quick.addView(hint);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.setMargins(dp(8), dp(6), dp(8), dp(4));
+        quick.addView(Orion.button(this, "★ Pakai rekomendasi", true, () -> applySettings(true)), bp);
+        quick.addView(Orion.button(this, "↺ Kembali ke default", false, () -> applySettings(false)), bp);
+
+        LinearLayout[][] panels = { { quick, own, gfx }, { fgGroup }, { vk }, { ctl }, { saveGroup }, { tools }, { about } };
         String[] names = { getString(R.string.o_group_graphics), getString(R.string.fg_title),
                 getString(R.string.o_group_driver), getString(R.string.o_group_controls),
                 getString(R.string.hub_cat_save), getString(R.string.o_group_tools), getString(R.string.hub_cat_info) };
@@ -869,7 +931,10 @@ public class Launcher extends Activity {
                 for (View panel : panels[at]) {
                     panel.setAlpha(0f);
                     panel.setTranslationY(dp(16));
-                    panel.animate().alpha(1f).translationY(0f).setDuration(240).start();
+                    panel.setScaleX(0.96f);
+                    panel.setScaleY(0.96f);
+                    panel.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(360)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
                 }
             });
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(wide ? -1 : -2, -2);

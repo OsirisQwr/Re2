@@ -234,8 +234,8 @@ static void load(void)
     /* keep compiled pipelines between launches, in the writable user folder */
     setenv("VKD3D_SHADER_CACHE_PATH", w64_userdir, 0);
     setenv("MESA_SHADER_CACHE_DIR", w64_userdir, 0);
-    setenv("VKD3D_DEBUG", "warn", 0);
-    setenv("VKD3D_SHADER_DEBUG", "warn", 0);
+    setenv("VKD3D_DEBUG", "err", 0);          /* less log writing while playing */
+    setenv("VKD3D_SHADER_DEBUG", "none", 0);
     /* use the driver chosen in the launcher (needs the hook added by tools/build_vkd3d_android.sh) */
     void *gipa = re2GetCustomVulkanGipa ? re2GetCustomVulkanGipa() : NULL;
     if (gipa) {

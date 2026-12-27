@@ -55,13 +55,12 @@ public class PadView extends View {
             START, QUICK_TURN, DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT };
     private boolean shown;
     private float lookX, lookY;
-    static final float LOOK_GAIN = 1.0f;
     private final SparseArray<Integer> owner = new SparseArray<>();
     private float stickCx, stickCy, stickR, rStickCx, rStickCy, rStickR, lx, ly, rx, ry, rsX0, rsY0;
     private long rsT0;
     private boolean rsMoved;
     private int held;
-    /* RE3 right "analog": a touchpad. The game reads no mouse, so finger speed drives the right stick. */
+    /* Right "analog": a touchpad. The games read no mouse reliably, so finger speed drives the right stick. */
     private int lookId = -1, idleTicks;
     private float lookSens = 1f;
 
@@ -441,6 +440,13 @@ public class PadView extends View {
             cv.drawText(icon(b.label), b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
             text.setTextSize(size);
         }
+        if (lookId >= 0 && rsMoved) {   // floating right analog under the dragging finger
+            fill.setColor(Color.argb(45, 255, 255, 255));
+            cv.drawCircle(rsX0, rsY0, stickR, fill);
+            cv.drawCircle(rsX0, rsY0, stickR, stroke);
+            fill.setColor(Color.argb(145, 255, 255, 255));
+            cv.drawCircle(rsX0 + rx * stickR, rsY0 - ry * stickR, stickR * 0.4f, fill);
+        }
         if (editing) drawSelection(cv);
     }
 
@@ -660,7 +666,7 @@ public class PadView extends View {
         case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
             int h = hit(e.getX(idx), e.getY(idx));
             owner.put(id, h);
-            if (re3 && h == -2) {
+            if (h == -2) {   // free screen = right analog touchpad, in every game
                 if (lookId >= 0) h = -3;          // one finger looks at a time
                 else lookId = id;
                 owner.put(id, h);
@@ -711,11 +717,10 @@ public class PadView extends View {
                 if (dx != rx || -dy != ry) { rx = dx; ry = -dy; padChanged = true; }
             } else if (h == -2) {
                 if (Math.hypot(x - rsX0, y - rsY0) > Math.max(stickR * 0.15f, 12f)) rsMoved = true;
-                if (rsMoved && re3) {
+                if (rsMoved) {
                     dragX += x - lookX; dragY += y - lookY;
                     if (!ticking) { ticking = true; idleTicks = 0; post(lookTick); }
-                } else if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN * lookSens / getWidth(),
-                        (y - lookY) * LOOK_GAIN * lookSens / getHeight());
+                }
                 lookX = x; lookY = y;
             }
         }
