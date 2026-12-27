@@ -44,38 +44,8 @@ final class PakFile {
         }
     }
 
-    /** Writes loose files as an uncompressed, unencrypted patch PAK. names[i] is the in-game path of files[i]. */
-    static void write(File out, int major, List<String> names, List<File> files) throws IOException {
-        int size = major == 2 ? 24 : 48, n = names.size();
-        ByteBuffer t = ByteBuffer.allocate(16 + n * size).order(ByteOrder.LITTLE_ENDIAN);
-        t.putInt(MAGIC).put((byte) major).put((byte) 0).putShort((short) 0).putInt(n).putInt(0);
-        long offset = t.capacity();
-        for (int i = 0; i < n; i++) {
-            long len = files.get(i).length(), hash = pathHash(names.get(i));
-            if (major == 2) t.putLong(offset).putLong(len).putLong(hash);
-            else t.putLong(hash).putLong(offset).putLong(len).putLong(len).putLong(0).putLong(0);
-            offset += len;
-        }
-        try (java.io.OutputStream o = new java.io.FileOutputStream(out)) {
-            o.write(t.array());
-            byte[] buf = new byte[1 << 16];
-            for (File f : files) {
-                try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-                    for (int r; (r = in.read(buf)) > 0; ) o.write(buf, 0, r);
-                }
-            }
-        }
-    }
-
     /** True when the entry table can be read and edited as it lies on disk (not encrypted). */
     boolean editable() { return flags == 0; }
-
-    static int majorOf(File f) throws IOException {
-        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
-            r.seek(4);
-            return r.read() == 2 ? 2 : 4;
-        }
-    }
 
     static PakFile open(File f) throws IOException {
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
