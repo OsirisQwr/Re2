@@ -40,6 +40,9 @@ public class Launcher extends Activity {
     static final int TAB_GRAPHICS = 0, TAB_FRAMEGEN = 1, TAB_DRIVER = 2, TAB_CONTROLS = 3, TAB_SAVE = 4, TAB_TOOLS = 5;
     static final String PREF_UPSCALE = "upscale";  // -1 by preset, 0 off, 1..4 FidelityFX quality .. performance
     static final String PREF_CPUS = "cpu_cores";   // 0 = automatic
+    static final String PREF_VRAM = "vram_gb";     // 0 = automatic
+    static final String PREF_TU = "tu_mode";       // "" = automatic, sysmem, gmem
+    static final String PREF_ENV = "env_vars";     // NAME=VALUE, one per line
     static final String PREF_GYRO = "gyro_aim";    // boolean
     static final String PREF_GYRO_SENS = "gyro_sens"; // 1..10
 
@@ -637,6 +640,39 @@ public class Launcher extends Activity {
         gfx.addView(perfRow.view);
         upscaleBtn = settingRow(gfx, () -> cycleInt(PREF_UPSCALE, -1, new int[] { -1, 0, 1, 2, 3, 4 }));
         cpuBtn = settingRow(gfx, () -> cycleInt(PREF_CPUS, 0, new int[] { 0, 4, 6, 8 }));
+        TextView vramBtn = settingRow(gfx, () -> {});
+        TextView tuBtn = settingRow(gfx, () -> {});
+        TextView envBtn = settingRow(gfx, () -> {});
+        Runnable extras = () -> {
+            int v = gp().getInt(PREF_VRAM, 0);
+            String t = gp().getString(PREF_TU, ""), e = gp().getString(PREF_ENV, "");
+            vramBtn.setText("VRAM: " + (v == 0 ? "Otomatis" : v + " GB"));
+            tuBtn.setText("Mode Turnip: " + (t.isEmpty() ? "Otomatis" : t));
+            envBtn.setText("Variabel lingkungan: " + (e.isEmpty() ? "kosong" : "diisi"));
+        };
+        vramBtn.setOnClickListener(x -> {
+            int v = gp().getInt(PREF_VRAM, 0);
+            gp().edit().putInt(PREF_VRAM, v == 0 ? 2 : v == 2 ? 3 : v == 3 ? 4 : v == 4 ? 6 : v == 6 ? 8 : 0).apply();
+            extras.run();
+        });
+        tuBtn.setOnClickListener(x -> {
+            String t = gp().getString(PREF_TU, "");
+            gp().edit().putString(PREF_TU, t.isEmpty() ? "sysmem" : "sysmem".equals(t) ? "gmem" : "").apply();
+            extras.run();
+        });
+        envBtn.setOnClickListener(x -> {
+            android.widget.EditText in = new android.widget.EditText(this);
+            in.setMinLines(4);
+            in.setHint("NAMA=NILAI (satu per baris)");
+            in.setText(gp().getString(PREF_ENV, ""));
+            new android.app.AlertDialog.Builder(this).setTitle("Variabel lingkungan").setView(in)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> {
+                        gp().edit().putString(PREF_ENV, in.getText().toString().trim()).apply();
+                        extras.run();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null).show();
+        });
+        extras.run();
         String id = selected(this);
         LinearLayout own = Orion.group(this, null);
         own.addView(Orion.switchRow(this, getString(R.string.own_settings), getString(R.string.own_settings_desc),
@@ -1043,7 +1079,8 @@ public class Launcher extends Activity {
                 + "|" + p.getInt(PREF_FPS, defaultFps()) + "|" + p.getBoolean(PREF_PERF, !isLowRamDevice())
                 + "|" + p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto")
                 + "|" + p.getInt(PREF_UPSCALE, -1) + "|" + p.getInt(PREF_CPUS, 0)
-                + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p);
+                + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p)
+                + "|" + p.getInt(PREF_VRAM, 0) + "|" + p.getString(PREF_TU, "") + "|" + p.getString(PREF_ENV, "");
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (now.equals(Look.prefs(this).getString("launched_" + game, ""))) return;
         String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"

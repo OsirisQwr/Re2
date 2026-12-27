@@ -687,6 +687,19 @@ static void pace_frame_if_capped() {
     }
     next_ns += period_ns;
 }
+// Direct3D 12 (RE4) presents through hp_d3d12.cpp: same FPS limit, HUD timestamps and rate log.
+extern "C" void hp_d3d12_frame_done(void) {
+    pace_frame_if_capped();
+    static unsigned long n;
+    static uint64_t t0;
+    uint64_t now = mono_ns();
+    __atomic_store_n(&g_present_ring[n & 511], now, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_frame, ++n, __ATOMIC_RELEASE);
+    if (n % 300 == 1) {
+        if (t0) w64_log("[dxgi] d3d12 %.1f fps", 300e9 / (double)(now - t0));
+        t0 = now;
+    }
+}
 extern "C" uint64_t hp_native_present_count(void) {
     return (uint64_t)__atomic_load_n(&g_frame, __ATOMIC_RELAXED);
 }

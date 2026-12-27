@@ -16,6 +16,7 @@ int hp_wsi_create_surface(void* instance, void* gipa, uint64_t* surface);   // g
 void* re2GetCustomVulkanGipa(void) __attribute__((weak));
 int hp_d3d12_relay_add(int fd, uint64_t guest, int once);                   // runtime/src/d3d12.c
 void hp_d3d12_relay_remove(int slot);
+void hp_d3d12_frame_done(void);                                             // gfx/hp_d3d11.cpp
 }
 
 namespace {
@@ -86,9 +87,9 @@ public:
     HRESULT STDMETHODCALLTYPE GetParent(REFIID riid, void** out) override { return m_factory->QueryInterface(riid, out); }
     HRESULT STDMETHODCALLTYPE GetDevice(REFIID riid, void** out) override { return m_chain->GetDevice(riid, out); }
 
-    HRESULT STDMETHODCALLTYPE Present(UINT sync, UINT flags) override { return m_chain->Present(sync, flags, nullptr); }
+    HRESULT STDMETHODCALLTYPE Present(UINT sync, UINT flags) override { return present(sync, flags, nullptr); }
     HRESULT STDMETHODCALLTYPE Present1(UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* p) override {
-        return m_chain->Present(sync, flags, p);
+        return present(sync, flags, p);
     }
     HRESULT STDMETHODCALLTYPE GetBuffer(UINT i, REFIID riid, void** out) override { return m_chain->GetImage(i, riid, out); }
 
@@ -177,6 +178,11 @@ public:
     HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE, UINT, void*) override { return S_OK; }
 
 private:
+    HRESULT present(UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* p) {
+        HRESULT hr = m_chain->Present(sync, flags, p);
+        if (SUCCEEDED(hr) && !(flags & DXGI_PRESENT_TEST)) hp_d3d12_frame_done();
+        return hr;
+    }
     ~SwapChain() {
         if (m_slot >= 0) hp_d3d12_relay_remove(m_slot);
         if (m_waitable) w64_handle_close(m_waitable);

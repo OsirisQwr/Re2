@@ -301,6 +301,16 @@ public class Re2Activity extends SDLActivity {
             }
         }
 
+        /* Per-game overrides, set last so they win over the choices above. */
+        int vram = prefs.getInt(Launcher.PREF_VRAM, 0);
+        if (vram > 0) nativeSetenv("HP_VRAM_GB", String.valueOf(vram));
+        String tu = prefs.getString(Launcher.PREF_TU, "");
+        if (!tu.isEmpty()) nativeSetenv("TU_DEBUG", tu);
+        for (String line : prefs.getString(Launcher.PREF_ENV, "").split("\n")) {
+            int eq = line.indexOf('=');
+            if (eq > 0) nativeSetenv(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+        }
+
         /* Vulkan driver selection (Auto / Bundled Turnip / System / Custom .zip/.so) */
         File vkTmp = new File(getCacheDir(), "adrenotools");
         vkTmp.mkdirs();
