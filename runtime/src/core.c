@@ -95,6 +95,7 @@ void w64_backtrace(CPU *c)
 }
 
 __attribute__((weak)) void w64_log_jump_source(CPU *c);   /* android_main.c */
+__attribute__((weak)) void w64_watch_game_code(void);       /* android_main.c */
 
 void w64_fatal(CPU *c, const char *fmt, ...)
 {
@@ -953,6 +954,7 @@ int w64_run_entry(void)
     w64_thread_attach(c);
     if (w64_module_attach(&g_mods[0])) w64_fatal(c, "module initialisation failed");
     w64_log("[run] entry %#llx", (unsigned long long)w64_entry);
+    if (w64_watch_game_code) w64_watch_game_code();
     uint64_t r = w64_call(c, w64_entry, 0);
     w64_log("[run] entry returned %#llx", (unsigned long long)r);
     return (int)r;
