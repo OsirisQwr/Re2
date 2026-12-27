@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (settings reach a running game)
+
+- Play restarts a game still running in the background when launcher settings or the driver changed.
+- Performance mode no longer overrides a chosen 30, 90 or 120 FPS limit.
+- RE4 logs its `local_config.ini` at start (`[re4cfg]`). Not yet verified on a device.
+
 ## Unreleased (RE4 graphics settings)
 
 - RE4 applies the launcher's graphics preset and resolution (as internal Image Quality; output stays 1920x1080). Not yet verified on a device.

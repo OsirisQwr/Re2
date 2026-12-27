@@ -252,7 +252,7 @@ public class Re2Activity extends SDLActivity {
         int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
         nativeSetenv("W64_GFX_PRESET", preset);
         perfMode = in != null && in.getBooleanExtra(Launcher.PREF_PERF, false);
-        if (perfMode) fpsCap = 0;                      // no limit; the in-game menu can still set one
+        if (perfMode && fpsCap == 60) fpsCap = 0;      // lift the default cap only; a chosen 30, 90 or 120 stays
         if (prefs.contains(PREF_LIVE_FPS)) fpsCap = prefs.getInt(PREF_LIVE_FPS, fpsCap);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
         nativeSetenv("W64_FG_ENGINE", lsfgRun ? "lsfg" : "winfg");
@@ -700,7 +700,8 @@ public class Re2Activity extends SDLActivity {
     /** 0 is no limit. */
     int fpsLimit() {
         if (gamePrefs.contains(PREF_LIVE_FPS)) return gamePrefs.getInt(PREF_LIVE_FPS, 60);
-        return perfMode ? 0 : gamePrefs.getInt(Launcher.PREF_FPS, 60);
+        int cap = gamePrefs.getInt(Launcher.PREF_FPS, 60);
+        return perfMode && cap == 60 ? 0 : cap;
     }
 
     int lastFpsChoice() { return gamePrefs.getInt(PREF_CHOICE_FPS, 60); }

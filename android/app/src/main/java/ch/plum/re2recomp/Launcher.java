@@ -1028,8 +1028,35 @@ public class Launcher extends Activity {
         } else {
             i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
         }
+        restartIfChanged(i, p);
         Look.prefs(this).edit().putLong("played_" + selected(this), System.currentTimeMillis()).apply();
         startActivity(i);
+    }
+
+    /**
+     * A game left running in the background keeps the settings and Vulkan driver it started with. Play resumes it
+     * while nothing changed; otherwise its process and task are dropped so it starts again with the new settings.
+     */
+    private void restartIfChanged(Intent i, SharedPreferences p) {
+        String game = selected(this);
+        String now = p.getString(PREF_RES, defaultRes()) + "|" + p.getString(PREF_PRESET, defaultPreset())
+                + "|" + p.getInt(PREF_FPS, defaultFps()) + "|" + p.getBoolean(PREF_PERF, !isLowRamDevice())
+                + "|" + p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto")
+                + "|" + p.getInt(PREF_UPSCALE, -1) + "|" + p.getInt(PREF_CPUS, 0)
+                + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (now.equals(Look.prefs(this).getString("launched_" + game, ""))) return;
+        String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"
+                : game.equals("re3") ? ":game3" : ":game");
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> running = am.getRunningAppProcesses();
+        if (running != null) {
+            for (android.app.ActivityManager.RunningAppProcessInfo r : running) {
+                if (process.equals(r.processName)) android.os.Process.killProcess(r.pid);
+            }
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        Look.prefs(this).edit().putString("launched_" + game, now).apply();
     }
 
     private String packLabel(String kind) {

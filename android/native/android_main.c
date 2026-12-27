@@ -719,6 +719,16 @@ static void seed_re4_config(const char *userdir, int sw, int sh, const char *pre
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
     snprintf(mp, sizeof mp, "%s/.cfg_re4_v2", userdir);
+    /* what the game left in the file last time: shows which values it kept */
+    FILE *old = fopen(p, "rb");
+    if (old) {
+        char line[160];
+        for (int n = 0; n < 80 && fgets(line, sizeof line, old); n++) {
+            line[strcspn(line, "\r\n")] = 0;
+            if (line[0]) w64_log("[re4cfg] %s", line);
+        }
+        fclose(old);
+    }
     if (!res || !*res) res = "720";
     int quality = !strcmp(res, "540") ? 0 : !strcmp(res, "720") ? 1 : !strcmp(res, "900") ? 3 : 5;
     int low = !strcmp(preset, "low"), high = !strcmp(preset, "high");
