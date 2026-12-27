@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (RE4 frame rate falling during play)
+
+- RE4 reports 4/6/8 GB of VRAM by preset instead of 16 GB (suspected memory pressure, not yet verified).
+- The frame rate log line also shows free RAM, free swap and GPU clock.
+
 ## Unreleased (settings reach a running game)
 
 - Play restarts a game still running in the background when launcher settings or the driver changed.

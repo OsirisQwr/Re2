@@ -991,7 +991,10 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     if (rs) sscanf(rs, "%dx%d", &g_sw, &g_sh);
     if (g_sw < g_sh) { int t = g_sw; g_sw = g_sh; g_sh = t; }
 #if defined(W64_GAME_RE4)
-    setenv("HP_VRAM_GB", "16", 0);   /* "Max VRAM" in the game's menu; remove if Android kills the game */
+    {   /* Memory is shared with Android: a 16 GB "VRAM" budget lets texture streaming crowd out everything else */
+        const char *pr = getenv("W64_GFX_PRESET");
+        setenv("HP_VRAM_GB", pr && !strcmp(pr, "low") ? "4" : pr && !strcmp(pr, "high") ? "8" : "6", 0);
+    }
     g_sw = 1920; g_sh = 1080;   /* RE4 lays out 1920x1080; a smaller surface showed only its top left part */
 #endif
     const char *fps_env = getenv("W64_FPS_CAP");
@@ -1013,6 +1016,8 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     /* Self-describing startup diagnostic header (also persisted for 1-Tap Copy Log). */
     w64_log("[diag] GPU: %s", re2GetDetectedGpu());
+    w64_log("[diag] TU_DEBUG=%s | VRAM GB=%s", getenv("TU_DEBUG") ? getenv("TU_DEBUG") : "(unset)",
+            getenv("HP_VRAM_GB") ? getenv("HP_VRAM_GB") : "(auto)");
     w64_log("[diag] %s", re2GetVulkanDriverSummary());
     w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | JIT: re2jit-v4", g_sw, g_sh, preset, real_cap);
     w64_log("[diag] Game: %s | User: %s | Saves: %s", w64_gamedir, w64_userdir,

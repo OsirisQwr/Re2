@@ -758,7 +758,23 @@ extern "C" int32_t hp_native_present(int kind, void* self, uint64_t fn, uint32_t
     static struct timespec t0;
     if (n % 300 == 1) {
         struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-        if (n > 1) w64_log("[dxgi] %.1f fps", 300.0 / ((t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9));
+        if (n > 1) {
+            /* memory and GPU clock beside the rate: tells memory pressure from thermal throttling */
+            long avail = -1, swap = -1, mhz = -1;
+            if (FILE* mi = fopen("/proc/meminfo", "r")) {
+                char l[128];
+                while (fgets(l, sizeof l, mi)) { sscanf(l, "MemAvailable: %ld", &avail); sscanf(l, "SwapFree: %ld", &swap); }
+                fclose(mi);
+            }
+            if (FILE* gc = fopen("/sys/class/kgsl/kgsl-3d0/gpuclk", "r")) {
+                long hz = 0;
+                if (fscanf(gc, "%ld", &hz) == 1) mhz = hz / 1000000;
+                fclose(gc);
+            }
+            w64_log("[dxgi] %.1f fps | free RAM %ld MB, free swap %ld MB, GPU %ld MHz",
+                    300.0 / ((t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9),
+                    avail < 0 ? -1 : avail / 1024, swap < 0 ? -1 : swap / 1024, mhz);
+        }
         t0 = t;
     }
     return hr;
