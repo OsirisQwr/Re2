@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -58,6 +59,8 @@ final class ModManager {
         int active, skippedForeign, overridden;
         /** PAK entries switched off for loose files, PAK mods installed as patches. */
         int invalidated, paks;
+        /** Per enabled mod: how many of its files the game knows. */
+        String detail = "";
         /** Game PAKs whose entry table cannot be edited. */
         int lockedPaks;
         /** Enabled mods of which not one file exists in the game: likely made for another game or version. */
@@ -747,7 +750,7 @@ final class ModManager {
             }
         }
         for (int i = 0; i < enabled.size(); i++) if (!matched.contains(i)) rep.noMatch.add(enabled.get(i).name);
-        report(enabled, paks, priority);
+        rep.detail = report(enabled, paks, priority, pakOwner);
 
         if (targets.isEmpty()) return;
         writeAtomic(journalFile, journal.toString());
@@ -761,29 +764,76 @@ final class ModManager {
         rep.invalidated = targets.size();
     }
 
-    private static final long[] MSG_VERSIONS = { 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 67305745L };
+    /** Known file format versions per type, over all RE Engine builds. */
+    private static final Map<String, long[]> VERSIONS = new HashMap<>();
+    static {
+        VERSIONS.put("tex", new long[] { 8, 10, 11, 30, 34, 35, 143221013L, 190820018L });
+        VERSIONS.put("mesh", new long[] { 32, 1808282334L, 1808312334L, 1902042334L, 2008058288L, 2101050001L,
+                2109108288L, 2109148288L, 220128762L, 221108797L });
+        VERSIONS.put("mdf2", new long[] { 6, 10, 13, 19, 21, 32 });
+        VERSIONS.put("msg", new long[] { 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 67305745L });
+    }
+    private static final java.util.regex.Pattern VERSIONED =
+            java.util.regex.Pattern.compile("^natives/(?:x64|stm)/(.*\\.(tex|mesh|mdf2|msg))\\.\\d+(\\..*)?$");
 
-    /** How many loose files of each enabled mod the game knows; written to mods/report.txt for the exported log. */
-    private void report(List<Mod> enabled, List<PakFile> paks, List<Integer> priority) throws IOException {
+    /** Where the game keeps a file the mod names differently: another folder or format version. */
+    private static void probe(String rel, java.util.Set<Long> game, java.util.Set<String> found) {
+        java.util.regex.Matcher x = VERSIONED.matcher(rel);
+        if (!x.matches()) return;
+        String tail = x.group(3) == null ? "" : x.group(3);
+        for (String tree : new String[] { "natives/stm/", "natives/x64/" })
+            for (long v : VERSIONS.get(x.group(2)))
+                if (game.contains(PakFile.pathHash(tree + x.group(1) + "." + v + tail)))
+                    found.add(tree + "*." + x.group(2) + "." + v);
+    }
+
+    /**
+     * How many files of each enabled mod the game knows, loose ones and those inside its PAKs. Shown in the mod screen
+     * and written to mods/report.txt for the exported log.
+     * @param paks the game's PAKs (priority -1), followed by the installed mod PAKs in pakOwner's order
+     */
+    private String report(List<Mod> enabled, List<PakFile> paks, List<Integer> priority, List<int[]> pakOwner)
+            throws IOException {
         java.util.Set<Long> game = new java.util.HashSet<>();
         for (int i = 0; i < paks.size(); i++) if (priority.get(i) < 0) game.addAll(paks.get(i).entries.keySet());
+        int firstMod = paks.size() - pakOwner.size();
         StringBuilder s = new StringBuilder();
-        for (Mod m : enabled) {
+        boolean locked = false;
+        for (int i = 0; i < firstMod; i++) {
+            PakFile p = paks.get(i);
+            locked |= !p.editable();
+            s.append("PAK game ").append(p.file.getName()).append(": v").append(p.major).append(", flags=")
+             .append(p.flags).append(p.editable() ? ", " + p.entries.size() + " entri" : ", TERENKRIPSI").append('\n');
+        }
+        for (int i = 0; i < enabled.size(); i++) {
+            Mod m = enabled.get(i);
             int total = 0, hit = 0, looked = 0;
+            boolean unreadable = false;
             java.util.Set<String> other = new java.util.TreeSet<>();
+            StringBuilder files = new StringBuilder();
+            for (int k = 0; k < pakOwner.size(); k++) {
+                if (pakOwner.get(k)[0] != i) continue;
+                PakFile p = paks.get(firstMod + k);
+                files.append(" [").append(p.file.getName()).append(']');
+                if (!p.editable()) unreadable = true;
+                for (Long h : p.entries.keySet()) { total++; if (game.contains(h)) hit++; }
+            }
             for (String rel : filesOf(m)) {
                 if (rel.endsWith(".pak")) continue;
                 total++;
                 if (game.contains(PakFile.pathHash(rel))) { hit++; continue; }
-                // the game may hold the same text file under another format version: such a mod needs converting
-                if (!rel.contains(".msg.") || ++looked > 8) continue;
-                String stem = rel.substring(0, rel.indexOf(".msg.") + 5);
-                for (long v : MSG_VERSIONS) if (game.contains(PakFile.pathHash(stem + v))) other.add("msg." + v);
+                if (++looked <= 40) probe(rel, game, other);
             }
-            s.append(m.name).append(": ").append(total).append(" file loose, cocok dengan game: ").append(hit).append('\n');
-            if (!other.isEmpty()) s.append("  game memakai versi lain: ").append(other).append('\n');
+            s.append(m.name).append(files).append(": ").append(total).append(" file, cocok dengan game: ").append(hit);
+            if (unreadable) s.append(" (PAK terenkripsi, tidak bisa diperiksa)");
+            else if (hit < total && locked) s.append(" (sebagian PAK game terenkripsi, jadi tidak bisa dipastikan)");
+            else if (hit == 0) s.append(" (mod untuk versi game lain, tidak akan berpengaruh)");
+            else if (hit < total) s.append(" (sisanya tidak ada di game; periksa apakah mod ini untuk DX11 non-RT)");
+            s.append('\n');
+            if (!other.isEmpty()) s.append("  game memakai file ini sebagai: ").append(other).append('\n');
         }
         writeAtomic(new File(root, "report.txt"), s.toString());
+        return s.toString().trim();
     }
 
     private void restorePaks() throws IOException {

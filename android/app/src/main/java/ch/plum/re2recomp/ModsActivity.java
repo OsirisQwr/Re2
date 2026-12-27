@@ -317,6 +317,7 @@ public class ModsActivity extends Activity {
         if (r.paks > 0) s.append('\n').append(getString(R.string.mods_paks, r.paks));
         if (r.invalidated > 0) s.append('\n').append(getString(R.string.mods_invalidated, r.invalidated));
         if (r.lockedPaks > 0) s.append('\n').append(getString(R.string.mods_locked_paks, r.lockedPaks));
+        if (!r.detail.isEmpty()) s.append('\n').append(r.detail);
         if (!r.noMatch.isEmpty()) s.append('\n').append(getString(R.string.mods_no_match, android.text.TextUtils.join(", ", r.noMatch)));
         return s.toString();
     }
