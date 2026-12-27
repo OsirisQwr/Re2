@@ -4,8 +4,6 @@ import android.content.ContentResolver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
-import android.system.ErrnoException;
-import android.system.Os;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -593,9 +591,9 @@ final class ModManager {
     private static final String GAME = "game:";
 
     /**
-     * Makes the game match the enabled mods. Undoes all invalidations first, then installs and invalidates again.
-     * Only files this manager installed earlier are removed or replaced; other overlay files (saves, configs) are
-     * left alone and counted in {@link ApplyReport#skippedForeign}.
+     * Makes the game match the enabled mods. Each mod's loose files are packed into a patch PAK of its own, placed after
+     * the game's patches in load order, so the engine reads them in place of its own files. The game's files are never
+     * edited (entries an older version switched off are restored first).
      */
     ApplyReport apply() throws IOException {
         synchronized (LOCK) {
@@ -604,14 +602,9 @@ final class ModManager {
             for (Mod m : readIndex()) if (m.enabled) enabled.add(m);
 
             List<List<String>> loose = new ArrayList<>();
-            List<int[]> pakOwner = new ArrayList<>();
-            List<String> pakRel = new ArrayList<>();
-            for (int i = 0; i < enabled.size(); i++) {
+            for (Mod m : enabled) {
                 List<String> rels = new ArrayList<>();
-                for (String rel : filesOf(enabled.get(i))) {
-                    if (rel.endsWith(".pak")) { pakOwner.add(new int[] { i }); pakRel.add(rel); }
-                    else rels.add(rel);
-                }
+                for (String rel : filesOf(m)) if (!rel.endsWith(".pak")) rels.add(rel);
                 loose.add(rels);
             }
             ModCore.Plan plan = ModCore.plan(loose);
@@ -627,26 +620,57 @@ final class ModManager {
                 String[] v = e.getValue().split("\\|");
                 if (f.isFile() && v.length == 3 && Long.toString(f.length()).equals(v[2])) ours.add(f.getName());
             }
+            // loose files an older version copied into the overlay
             for (String key : prev.keySet()) {
-                if (key.startsWith(GAME) || plan.winner.containsKey(key)) continue;
+                if (key.startsWith(GAME)) continue;
                 File f = new File(overlay, key);
                 if (f.isFile()) f.delete();
                 prune(f.getParentFile());
+            }
+
+            File base = GameContent.childCI(gameDir, GameContent.BASE_PAK);
+            if (base == null && !enabled.isEmpty()) throw new IOException(GameContent.BASE_PAK + " tidak ditemukan");
+            int major = base == null ? 4 : PakFile.majorOf(base);
+
+            // one source per patch, lowest priority first
+            List<File> sources = new ArrayList<>();
+            List<Integer> owners = new ArrayList<>();
+            for (int i = 0; i < enabled.size(); i++) {
+                Mod m = enabled.get(i);
+                for (String rel : filesOf(m)) if (rel.endsWith(".pak")) { sources.add(source(m, rel)); owners.add(i); }
+                List<String> names = new ArrayList<>();
+                List<File> files = new ArrayList<>();
+                for (String rel : loose.get(i)) {
+                    if (plan.winner.get(rel) != i) continue;
+                    names.add(rel);
+                    files.add(source(m, rel));
+                }
+                if (names.isEmpty()) continue;
+                // the name follows the file list, so a changed list is built and installed again
+                File pak = new File(new File(root, m.id), "loose-" + major + "-" + Integer.toHexString(names.hashCode()) + ".pak");
+                if (!pak.isFile()) {
+                    File[] old = pak.getParentFile().listFiles((d, k) -> k.startsWith("loose-"));
+                    if (old != null) for (File o : old) o.delete();
+                    File part = new File(pak.getPath() + ".part");
+                    PakFile.write(part, major, names, files);
+                    if (!part.renameTo(pak)) throw new IOException("cannot write " + pak);
+                }
+                sources.add(pak);
+                owners.add(i);
+                rep.active += names.size();
             }
 
             Map<String, String> now = new LinkedHashMap<>();
             for (Map.Entry<String, String> e : prev.entrySet())
                 if (e.getKey().startsWith(GAME) && ours.contains(e.getKey().substring(GAME.length()))) now.put(e.getKey(), e.getValue());
 
-            // PAK mods: consecutive patch numbers in load order, so a later mod wins
             int first = GameContent.nextPatch(gameDir, ours);
-            List<File> modPaks = new ArrayList<>();
-            for (int i = 0; i < pakRel.size(); i++) {
-                Mod owner = enabled.get(pakOwner.get(i)[0]);
-                File src = source(owner, pakRel.get(i));
+            java.util.Set<String> placed = new java.util.HashSet<>();
+            for (int i = 0; i < sources.size(); i++) {
+                File src = sources.get(i);
                 String name = GameContent.patchName(first + i);
                 File dst = new File(gameDir, name);
-                String value = owner.id + "|" + pakRel.get(i).replace('|', '_') + "|" + src.length();
+                String value = enabled.get(owners.get(i)).id + "|" + src.getName().replace('|', '_') + "|" + src.length();
                 if (!(ours.contains(name) && value.equals(now.get(GAME + name)))) {
                     if (dst.exists() && !ours.contains(name)) throw new IOException("patch number already taken: " + name);
                     File part = new File(dst.getPath() + ".part");
@@ -657,40 +681,18 @@ final class ModManager {
                     writeInstalled(merge(prev, now));
                     if (!part.renameTo(dst)) throw new IOException("cannot write " + dst);
                 }
-                modPaks.add(dst);
+                placed.add(name);
                 rep.paks++;
             }
             for (String name : ours) {
-                int k = 0;
-                while (k < modPaks.size() && !modPaks.get(k).getName().equals(name)) k++;
-                if (k == modPaks.size()) { new File(gameDir, name).delete(); now.remove(GAME + name); }
-            }
-
-            // loose files into the overlay
-            Map<Long, Integer> wanted = new java.util.HashMap<>();
-            for (Map.Entry<String, Integer> w : plan.winner.entrySet()) {
-                String rel = w.getKey();
-                Mod owner = enabled.get(w.getValue());
-                File src = source(owner, rel);
-                File dst = new File(overlay, rel);
-                boolean managed = prev.containsKey(rel);
-                if (dst.exists() && !managed) { rep.skippedForeign++; continue; }
-                if (!(managed && owner.id.equals(prev.get(rel)) && dst.isFile() && dst.length() == src.length())) place(src, dst);
-                now.put(rel, owner.id);
-                wanted.put(PakFile.pathHash(rel), w.getValue());
+                if (placed.contains(name)) continue;
+                new File(gameDir, name).delete();
+                now.remove(GAME + name);
             }
             writeInstalled(now);
-            rep.active = now.size();
-
-            invalidate(enabled, wanted, ours(modPaks), modPaks, pakOwner, rep);
+            check(enabled, sources, owners, placed, rep);
             return rep;
         }
-    }
-
-    private static java.util.Set<String> ours(List<File> paks) {
-        java.util.Set<String> s = new java.util.HashSet<>();
-        for (File f : paks) s.add(f.getName());
-        return s;
     }
 
     private static Map<String, String> merge(Map<String, String> a, Map<String, String> b) {
@@ -699,103 +701,33 @@ final class ModManager {
         return m;
     }
 
-    /**
-     * Switches off the PAK entries that the loose files replace: in all of the game's PAKs, and in PAK mods lower in
-     * priority than the loose file. The journal is on disk before the first byte of a PAK changes.
-     */
-    private void invalidate(List<Mod> enabled, Map<Long, Integer> wanted, java.util.Set<String> mine,
-                            List<File> modPaks, List<int[]> pakOwner, ApplyReport rep) throws IOException {
-        List<PakFile> paks = new ArrayList<>();
-        List<Integer> priority = new ArrayList<>();   // -1 for the game's own
-        for (File f : GameContent.stockPaks(gameDir, mine)) { paks.add(PakFile.open(f)); priority.add(-1); }
-        for (int i = 0; i < modPaks.size(); i++) { paks.add(PakFile.open(modPaks.get(i))); priority.add(pakOwner.get(i)[0]); }
-
-        java.util.Set<Integer> matched = new java.util.HashSet<>();
-        List<PakFile> targets = new ArrayList<>();
-        List<Long> positions = new ArrayList<>();
-        JSONArray journal = new JSONArray();
-        for (int i = 0; i < paks.size(); i++) {
-            PakFile p = paks.get(i);
-            if (!p.editable()) { if (priority.get(i) < 0 && !wanted.isEmpty()) rep.lockedPaks++; continue; }
-            try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(p.file, "r")) {
-                for (Map.Entry<Long, Integer> w : wanted.entrySet()) {
-                    List<Long> at = p.entries.get(w.getKey());
-                    if (at == null) continue;
-                    if (priority.get(i) < 0) matched.add(w.getValue());
-                    if (priority.get(i) >= w.getValue()) continue;
-                    for (long pos : at) {
-                        journal.put(new JSONArray().put(p.file.getAbsolutePath()).put(pos).put(hex(p.readEntry(r, pos))));
-                        targets.add(p);
-                        positions.add(pos);
-                    }
-                }
+    /** Which mods replace something the game has; also written to mods/report.txt for the exported log. */
+    private void check(List<Mod> enabled, List<File> sources, List<Integer> owners, java.util.Set<String> mine,
+                       ApplyReport rep) throws IOException {
+        java.util.Set<Long> game = new java.util.HashSet<>();
+        boolean unreadable = false;
+        for (File f : GameContent.stockPaks(gameDir, mine)) {
+            try {
+                PakFile p = PakFile.open(f);
+                if (p.editable()) game.addAll(p.entries.keySet()); else unreadable = true;
+            } catch (IOException e) {
+                unreadable = true;
             }
         }
-        // a PAK mod "matches" when it carries at least one path the game knows
-        for (int i = 0; i < modPaks.size(); i++) {
-            PakFile mod = paks.get(paks.size() - modPaks.size() + i);
-            for (int s = 0; s < paks.size() - modPaks.size(); s++) {
-                if (!java.util.Collections.disjoint(mod.entries.keySet(), paks.get(s).entries.keySet())) {
-                    matched.add(pakOwner.get(i)[0]);
-                    break;
-                }
-            }
-        }
-        for (int i = 0; i < enabled.size(); i++) if (!matched.contains(i)) rep.noMatch.add(enabled.get(i).name);
-
-        writeReport(enabled, wanted, paks, priority, modPaks, pakOwner, rep);
-
-        if (targets.isEmpty()) return;
-        writeAtomic(journalFile, journal.toString());
-        for (int i = 0; i < targets.size(); i++) {
-            PakFile p = targets.get(i);
-            try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(p.file, "rw")) {
-                r.seek(positions.get(i) + p.hashAt);
-                r.write(new byte[8]);
-            }
-        }
-        rep.invalidated = targets.size();
-    }
-
-    /** mods/report.txt goes into the exported log: which mod files really replace something in the game. */
-    private void writeReport(List<Mod> enabled, Map<Long, Integer> wanted, List<PakFile> paks, List<Integer> priority,
-                             List<File> modPaks, List<int[]> pakOwner, ApplyReport rep) throws IOException {
         StringBuilder s = new StringBuilder();
-        for (Mod m : readIndex()) {
-            s.append(m.enabled ? "[ON]  " : "[OFF] ").append(m.name).append(" (").append(m.files).append(" file");
-            if (m.unsupported > 0) s.append(", ").append(m.unsupported).append(" DLL/Lua dilewati");
-            s.append(")\n");
-            int i = 0;
-            while (i < enabled.size() && !enabled.get(i).id.equals(m.id)) i++;
-            if (i == enabled.size()) continue;
-            int hit = 0, miss = 0;
-            StringBuilder lost = new StringBuilder();
-            for (String rel : filesOf(m)) {
-                if (rel.endsWith(".pak")) continue;
-                long h = PakFile.pathHash(rel);
-                Integer winner = wanted.get(h);
-                if (winner == null || winner != i) continue;   // another mod or a foreign file has this path
-                boolean found = false;
-                for (int k = 0; k < paks.size() && !found; k++) found = priority.get(k) < 0 && paks.get(k).entries.containsKey(h);
-                if (found) hit++;
-                else if (++miss <= 8) lost.append("    tidak ada di game: ").append(rel).append('\n');
+        for (int i = 0; i < enabled.size(); i++) {
+            int total = 0, hit = 0;
+            for (int k = 0; k < sources.size(); k++) {
+                if (owners.get(k) != i) continue;
+                try {
+                    for (Long h : PakFile.open(sources.get(k)).entries.keySet()) { total++; if (game.contains(h)) hit++; }
+                } catch (IOException ignored) { }
             }
-            // PAK mods: how many of their entries carry a path the game's own PAKs have too
-            int own = paks.size() - modPaks.size();
-            for (int n = 0; n < modPaks.size(); n++) {
-                if (pakOwner.get(n)[0] != i) continue;
-                java.util.Set<Long> entries = paks.get(own + n).entries.keySet();
-                int same = 0;
-                for (Long h : entries) {
-                    for (int k = 0; k < own; k++) if (paks.get(k).entries.containsKey(h)) { same++; break; }
-                }
-                s.append("  PAK ").append(modPaks.get(n).getName()).append(": ").append(entries.size())
-                        .append(" entri, cocok dengan game: ").append(same).append('\n');
-            }
-            s.append("  menggantikan file game: ").append(hit).append(", tidak ada di game: ").append(miss).append('\n').append(lost);
+            Mod m = enabled.get(i);
+            s.append(m.name).append(": ").append(total).append(" file, cocok dengan game: ").append(hit).append('\n');
+            // an encrypted game PAK cannot be read, so "no match" would be a guess then
+            if (hit == 0 && total > 0 && !unreadable) rep.noMatch.add(m.name);
         }
-        s.append("PAK mod terpasang: ").append(modPaks.size()).append(", PAK game terkunci: ").append(rep.lockedPaks)
-                .append(", dilewati karena file sudah ada: ").append(rep.skippedForeign).append('\n');
         writeAtomic(new File(root, "report.txt"), s.toString());
     }
 
@@ -832,21 +764,6 @@ final class ModManager {
         byte[] b = new byte[s.length() / 2];
         for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(s.substring(2 * i, 2 * i + 2), 16);
         return b;
-    }
-
-    private static void place(File src, File dst) throws IOException {
-        File parent = dst.getParentFile();
-        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create " + parent);
-        if (dst.exists() && !dst.delete()) throw new IOException("cannot replace " + dst);
-        try {
-            Os.link(src.getPath(), dst.getPath());      // free on the same filesystem
-            return;
-        } catch (ErrnoException e) {
-            // external storage / FUSE: no hard links, copy instead
-        }
-        try (InputStream in = new java.io.FileInputStream(src)) {
-            copy(in, dst);
-        }
     }
 
     private void prune(File dir) {

@@ -15,8 +15,6 @@ import android.provider.OpenableColumns;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -34,7 +32,7 @@ public class ModsActivity extends Activity {
     private ModManager mods;
     private TextView status;
     private LinearLayout listBox;
-    private Button importZip, importDir;
+    private TextView importZip, importDir;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean busy;
 
@@ -51,36 +49,55 @@ public class ModsActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(16), dp(12), dp(16), dp(12));
-        col.addView(Orion.text(this, getString(R.string.mods_title), 24, Orion.AMBER, true));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(Orion.round(this, "\u2039", 40, this::finish));
+        TextView title = Orion.text(this, getString(R.string.mods_title), 22, Orion.INK, true);
+        title.setPadding(dp(14), 0, 0, 0);
+        head.addView(title);
+        col.addView(head);
+
         status = Orion.text(this, "", 12, Orion.INK_SOFT, false);
-        col.addView(status);
+        status.setBackground(Orion.glass(this, 16));
+        status.setPadding(dp(14), dp(10), dp(14), dp(10));
+        status.setMaxLines(4);
+        status.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        col.addView(status, Orion.stack(this, 10));
+
         LinearLayout bar = new LinearLayout(this);
-        importZip = tool(bar, "Install ZIP / RAR / 7z", this::pickZip);
-        importDir = tool(bar, "Install folder", this::pickDir);
-        tool(bar, "Enable all", () -> run(() -> mods.setAll(true)));
-        tool(bar, "Uninstall all mods", () -> run(() -> mods.setAll(false)));
-        tool(bar, "Refresh mod list", this::refreshAsync);
-        tool(bar, "Kategori / Semua", () -> { byCategory = !byCategory; render(shownMods, shownConflicts); });
-        tool(bar, getString(R.string.mods_btn_back), this::finish);
+        importZip = tool(bar, "\uFF0B Pasang ZIP / RAR / 7z", true, this::pickZip);
+        importDir = tool(bar, "Pasang folder", false, this::pickDir);
+        tool(bar, "Aktifkan semua", false, () -> run(() -> mods.setAll(true)));
+        tool(bar, "Matikan semua", false, () -> run(() -> mods.setAll(false)));
+        tool(bar, "Muat ulang", false, this::refreshAsync);
+        tool(bar, "Kategori / Semua", false, () -> { byCategory = !byCategory; render(shownMods, shownConflicts); });
         android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
         barScroll.setHorizontalScrollBarEnabled(false);
         barScroll.addView(bar);
-        col.addView(barScroll);
+        col.addView(barScroll, Orion.stack(this, 6));
+
         android.widget.EditText search = new android.widget.EditText(this);
         search.setHint("Cari mod / kategori");
         search.setSingleLine();
+        search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         search.setTextColor(Orion.INK);
         search.setHintTextColor(Orion.INK_FAINT);
+        search.setBackground(Orion.glass(this, 20));
+        search.setPadding(dp(16), dp(10), dp(16), dp(10));
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         search.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) { query = s.toString().toLowerCase(); render(shownMods, shownConflicts); }
             public void afterTextChanged(android.text.Editable e) { }
         });
-        col.addView(search);
+        col.addView(search, Orion.stack(this, 8));
         panes = new LinearLayout(this);
         listBox = pane(panes, 1f);
         detail = pane(panes, 1.4f);
-        col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        pp.topMargin = dp(8);
+        col.addView(panes, pp);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackground(Orion.aurora(this));
         root.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -108,29 +125,26 @@ public class ModsActivity extends Activity {
                     : new LinearLayout.LayoutParams(-1, 0, weight));
         }
     }
-    private String query = "", selected;
+    private String query = "", selected, previewed;
     private boolean byCategory = true;
     private final java.util.Set<String> closed = new java.util.HashSet<>();
     private List<ModManager.Mod> shownMods = new ArrayList<>();
     private List<ModManager.Conflict> shownConflicts = new ArrayList<>();
 
-    private Button tool(LinearLayout bar, String label, Runnable r) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        b.setTextColor(Orion.INK);
-        Orion.press(b, Orion.SURFACE_HI, 0, 14);
-        b.setOnClickListener(v -> r.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1f);
-        p.setMargins(dp(3), dp(4), dp(3), 0);
+    private TextView tool(LinearLayout bar, String label, boolean primary, Runnable r) {
+        TextView b = Orion.button(this, label, primary, r);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.setMargins(dp(3), dp(4), dp(3), dp(4));
         bar.addView(b, p);
         return b;
     }
 
     private LinearLayout pane(LinearLayout parent, float weight) {
-        LinearLayout box = Orion.group(this, null);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         sv.addView(box);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, weight);
         p.setMargins(dp(4), 0, dp(4), 0);
@@ -152,8 +166,12 @@ public class ModsActivity extends Activity {
         shownConflicts = conflicts;
         listBox.removeAllViews();
         detail.removeAllViews();
+        detail.setBackground(null);
         if (all.isEmpty()) {
-            listBox.addView(Orion.text(this, getString(R.string.mods_empty), 14, Orion.INK_SOFT, false));
+            TextView none = Orion.text(this, getString(R.string.mods_empty), 14, Orion.INK_SOFT, false);
+            none.setBackground(Orion.glass(this, 18));
+            none.setPadding(dp(16), dp(16), dp(16), dp(16));
+            listBox.addView(none);
             return;
         }
         ModManager.Mod sel = all.get(0);
@@ -169,9 +187,9 @@ public class ModsActivity extends Activity {
           String key = g.getKey();
           boolean open = !closed.contains(key) || !query.isEmpty();
           if (byCategory) {
-              TextView head = Orion.text(this, (open ? "\u25BC  " : "\u25B6  ") + key + "  (" + g.getValue().size() + ")", 14, Orion.INK, true);
-              head.setPadding(dp(10), dp(10), dp(10), dp(10));
-              head.setBackgroundColor(Orion.SURFACE_HI);
+              TextView head = Orion.text(this, (open ? "\u25BC  " : "\u25B6  ") + key + "  (" + g.getValue().size() + ")", 13, Orion.INK_SOFT, true);
+              head.setPadding(dp(12), dp(10), dp(12), dp(8));
+              Orion.bounce(head);
               head.setOnClickListener(v -> {
                   if (!closed.remove(key)) closed.add(key);
                   render(shownMods, shownConflicts);
@@ -183,21 +201,18 @@ public class ModsActivity extends Activity {
             int i = all.indexOf(m);
             boolean clash = false;
             for (ModManager.Conflict c : conflicts) clash |= c.active && (c.loserId.equals(m.id) || c.winnerId.equals(m.id));
-            CheckBox on = new CheckBox(this);
-            on.setChecked(m.enabled);
-            on.setOnClickListener(v -> {
-                final boolean want = ((CheckBox) v).isChecked();
-                run(() -> mods.setEnabled(m.id, want), want ? m.id : null);
-            });
+            Orion.Toggle on = new Orion.Toggle(this, m.enabled, want -> run(() -> mods.setEnabled(m.id, want), want ? m.id : null));
             TextView name = Orion.text(this, (i + 1) + ".  " + m.name + (clash ? "  \u26A0" : ""), 15,
                     m.id.equals(selected) ? Orion.AMBER : Orion.INK, m.enabled);
-            name.setPadding(dp(8), dp(12), dp(8), dp(12));
-            name.setOnClickListener(v -> { selected = m.id; render(shownMods, shownConflicts); });
             LinearLayout line = new LinearLayout(this);
             line.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            line.addView(on);
+            line.setPadding(dp(14), dp(12), dp(12), dp(12));
+            line.setBackground(Orion.glass(this, 16));
             line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-            listBox.addView(line);
+            line.addView(on);
+            Orion.bounce(line);
+            line.setOnClickListener(v -> { selected = m.id; render(shownMods, shownConflicts); });
+            listBox.addView(line, Orion.stack(this, 6));
           }
         }
         preview(sel, all, conflicts);
@@ -205,6 +220,16 @@ public class ModsActivity extends Activity {
 
     private void preview(ModManager.Mod m, List<ModManager.Mod> all, List<ModManager.Conflict> conflicts) {
         int index = all.indexOf(m), last = all.size() - 1;
+        detail.setBackground(Orion.glass(this, 20));
+        detail.setPadding(dp(16), dp(14), dp(16), dp(14));
+        if (!m.id.equals(previewed)) {          // bounce in only when another mod is opened
+            previewed = m.id;
+            detail.setScaleX(0.94f);
+            detail.setScaleY(0.94f);
+            detail.setAlpha(0f);
+            detail.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(340)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.8f)).start();
+        }
         android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
         o.inSampleSize = 2;
         android.graphics.Bitmap shot = android.graphics.BitmapFactory.decodeFile(mods.screenshot(m.id).getPath(), o);
@@ -228,13 +253,15 @@ public class ModsActivity extends Activity {
             detail.addView(w);
         }
         LinearLayout order = new LinearLayout(this);
-        tool(order, "Paling atas", () -> run(() -> mods.move(m.id, -index))).setEnabled(index > 0);
-        tool(order, "\u25B2", () -> run(() -> mods.move(m.id, -1))).setEnabled(index > 0);
-        tool(order, "\u25BC", () -> run(() -> mods.move(m.id, 1))).setEnabled(index < last);
-        tool(order, "Paling bawah", () -> run(() -> mods.move(m.id, last - index))).setEnabled(index < last);
-        detail.addView(order);
+        tool(order, "Paling atas", false, () -> run(() -> mods.move(m.id, -index))).setEnabled(index > 0);
+        tool(order, "\u25B2", false, () -> run(() -> mods.move(m.id, -1))).setEnabled(index > 0);
+        tool(order, "\u25BC", false, () -> run(() -> mods.move(m.id, 1))).setEnabled(index < last);
+        tool(order, "Paling bawah", false, () -> run(() -> mods.move(m.id, last - index))).setEnabled(index < last);
+        android.widget.HorizontalScrollView orderScroll = new android.widget.HorizontalScrollView(this);
+        orderScroll.addView(order);
+        detail.addView(orderScroll);
         LinearLayout del = new LinearLayout(this);
-        tool(del, getString(R.string.mods_delete), () -> new AlertDialog.Builder(this)
+        tool(del, getString(R.string.mods_delete), false, () -> new AlertDialog.Builder(this)
                 .setMessage(getString(R.string.mods_delete_confirm, m.name))
                 .setPositiveButton(R.string.mods_delete, (d, w) -> run(() -> mods.delete(m.id)))
                 .setNegativeButton(android.R.string.cancel, null)
@@ -289,7 +316,6 @@ public class ModsActivity extends Activity {
         if (r.skippedForeign > 0) s.append("  ").append(getString(R.string.mods_skipped, r.skippedForeign));
         if (r.paks > 0) s.append('\n').append(getString(R.string.mods_paks, r.paks));
         if (r.invalidated > 0) s.append('\n').append(getString(R.string.mods_invalidated, r.invalidated));
-        if (r.lockedPaks > 0) s.append('\n').append(getString(R.string.mods_locked_paks, r.lockedPaks));
         if (!r.noMatch.isEmpty()) s.append('\n').append(getString(R.string.mods_no_match, android.text.TextUtils.join(", ", r.noMatch)));
         return s.toString();
     }
@@ -375,6 +401,14 @@ public class ModsActivity extends Activity {
                     ModManager.ImportResult r = tree
                             ? mods.importTree(getContentResolver(), u, name)
                             : mods.importArchive(getContentResolver(), u, name);
+                    // one mod in the archive: switch it on. Variants stay off so the player picks one.
+                    if (r.mods.size() == 1) {
+                        try {
+                            out.append(summary(mods.setEnabled(r.mods.get(0).id, true))).append('\n');
+                        } catch (Exception e) {
+                            out.append(getString(R.string.mods_failed, String.valueOf(e.getMessage()))).append('\n');
+                        }
+                    }
                     for (ModManager.Mod m : r.mods) {
                         importedIds.add(m.id);
                         out.append(getString(R.string.mods_imported, m.name, m.files)).append('\n');
