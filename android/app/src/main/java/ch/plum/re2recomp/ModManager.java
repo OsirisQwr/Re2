@@ -771,7 +771,7 @@ final class ModManager {
             int hit = 0, miss = 0;
             StringBuilder lost = new StringBuilder();
             for (String rel : filesOf(m)) {
-                if (rel.endsWith(".pak")) { s.append("  PAK ").append(rel).append('\n'); continue; }
+                if (rel.endsWith(".pak")) continue;
                 long h = PakFile.pathHash(rel);
                 Integer winner = wanted.get(h);
                 if (winner == null || winner != i) continue;   // another mod or a foreign file has this path
@@ -779,6 +779,18 @@ final class ModManager {
                 for (int k = 0; k < paks.size() && !found; k++) found = priority.get(k) < 0 && paks.get(k).entries.containsKey(h);
                 if (found) hit++;
                 else if (++miss <= 8) lost.append("    tidak ada di game: ").append(rel).append('\n');
+            }
+            // PAK mods: how many of their entries carry a path the game's own PAKs have too
+            int own = paks.size() - modPaks.size();
+            for (int n = 0; n < modPaks.size(); n++) {
+                if (pakOwner.get(n)[0] != i) continue;
+                java.util.Set<Long> entries = paks.get(own + n).entries.keySet();
+                int same = 0;
+                for (Long h : entries) {
+                    for (int k = 0; k < own; k++) if (paks.get(k).entries.containsKey(h)) { same++; break; }
+                }
+                s.append("  PAK ").append(modPaks.get(n).getName()).append(": ").append(entries.size())
+                        .append(" entri, cocok dengan game: ").append(same).append('\n');
             }
             s.append("  menggantikan file game: ").append(hit).append(", tidak ada di game: ").append(miss).append('\n').append(lost);
         }
