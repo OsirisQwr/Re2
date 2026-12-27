@@ -61,6 +61,29 @@ public class PadView extends View {
     private long rsT0;
     private boolean rsMoved;
     private int held;
+    /* RE3 right "analog": a touchpad. The game reads no mouse, so finger speed drives the right stick. */
+    private int lookId = -1, idleTicks;
+    private float dragX, dragY;
+    private boolean ticking;
+    private final Runnable lookTick = new Runnable() {
+        @Override public void run() {
+            float x = dragX, y = dragY, d = (float) Math.hypot(x, y);
+            dragX = dragY = 0;
+            if (d > 0.5f) {
+                idleTicks = 0;
+                // full tilt at 3.5 % of the screen height per tick; start above the game's dead zone
+                float m = .27f + .73f * Math.min(1f, d / (getHeight() * .035f));
+                rx = x / d * m; ry = -y / d * m;
+                send();
+            } else if (++idleTicks >= 3) {   // the finger rests or left: the camera stops
+                rx = ry = 0;
+                ticking = false;
+                send();
+                return;
+            }
+            postDelayed(this, 16);
+        }
+    };
 
     /** Opacity 0.15..1, size 0.8..1.3; RE3 also gets a quick turn button. */
     void style(float opacity, float scale, boolean quickTurn, boolean iconButtons) {
@@ -264,6 +287,7 @@ public class PadView extends View {
         else btns[16].r.setEmpty();
         text.setTextSize(u * 0.42f);
         if (icons) layoutIcons(w, h, u);
+        if (re3) rStickR = 0;
         applyLayout(w, h);
         if (editing && !present(selected)) selected = 0;
     }
@@ -557,7 +581,18 @@ public class PadView extends View {
                 path.moveTo(.29f, -.32f); path.lineTo(.29f, .2f); path.quadTo(.26f, .48f, .06f, .48f);
                 path.lineTo(-.18f, .48f);
                 break;
-            case LB:                        // knife
+            case LB:                        // RE3: two pistol cartridges and a swap arrow; others: knife
+                if (re3) {
+                    for (float c = -.26f; c < .2f; c += .34f) {
+                        path.moveTo(c - .12f, .46f); path.lineTo(c - .12f, -.1f);
+                        path.quadTo(c - .11f, -.34f, c, -.42f); path.quadTo(c + .11f, -.34f, c + .12f, -.1f);
+                        path.lineTo(c + .12f, .46f); path.close();
+                        path.moveTo(c - .12f, .28f); path.lineTo(c + .12f, .28f);
+                    }
+                    path.moveTo(.16f, -.52f); path.quadTo(.46f, -.5f, .46f, -.14f);
+                    path.moveTo(.32f, -.28f); path.lineTo(.46f, -.12f); path.lineTo(.6f, -.28f);
+                    break;
+                }
                 path.moveTo(-.12f, .06f); path.lineTo(.44f, -.52f); path.quadTo(.46f, -.14f, .08f, .24f);
                 path.close();
                 path.moveTo(-.24f, -.04f); path.lineTo(.18f, .36f);
@@ -621,6 +656,11 @@ public class PadView extends View {
         case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
             int h = hit(e.getX(idx), e.getY(idx));
             owner.put(id, h);
+            if (re3 && h == -2) {
+                if (lookId >= 0) h = -3;          // one finger looks at a time
+                else lookId = id;
+                owner.put(id, h);
+            }
             if (h == -2) { rsX0 = lookX = e.getX(idx); rsY0 = lookY = e.getY(idx); rsT0 = e.getEventTime(); rsMoved = false; }
             if (h >= 0) { held |= btns[h].bits; send(); }
             move(e);
@@ -636,13 +676,14 @@ public class PadView extends View {
             if (h != null) {
                 if (h == -1) { lx = 0; ly = 0; }
                 if (h == -4) { rx = 0; ry = 0; }
+                if (id == lookId) lookId = -1;
                 if (h == -2) {
                     if (!rsMoved && e.getEventTime() - rsT0 < 300)
                         Re2Activity.nativeTap(e.getX(idx) / getWidth(), e.getY(idx) / getHeight());
                 }
                 if (h >= 0) held &= ~btns[h].bits;
             }
-            if (owner.size() == 0) { held = 0; lx = ly = rx = ry = 0; }
+            if (owner.size() == 0) { held = 0; lx = ly = rx = ry = 0; lookId = -1; dragX = dragY = 0; }
             send();
             return true;
         }
@@ -666,14 +707,21 @@ public class PadView extends View {
                 if (dx != rx || -dy != ry) { rx = dx; ry = -dy; padChanged = true; }
             } else if (h == -2) {
                 if (Math.hypot(x - rsX0, y - rsY0) > Math.max(stickR * 0.15f, 12f)) rsMoved = true;
-                if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN / getWidth(), (y - lookY) * LOOK_GAIN / getHeight());
+                if (rsMoved && re3) {
+                    dragX += x - lookX; dragY += y - lookY;
+                    if (!ticking) { ticking = true; idleTicks = 0; post(lookTick); }
+                } else if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN / getWidth(), (y - lookY) * LOOK_GAIN / getHeight());
                 lookX = x; lookY = y;
             }
         }
         if (padChanged) send();
     }
 
-    private void release() { owner.clear(); held = 0; lx = ly = rx = ry = 0; send(); }
+    private void release() {
+        removeCallbacks(lookTick);
+        ticking = false; lookId = -1; dragX = dragY = 0;
+        owner.clear(); held = 0; lx = ly = rx = ry = 0; send();
+    }
 
     private void send() {
         boolean turn = (held & QUICK_TURN) != 0;   // stick down + B
