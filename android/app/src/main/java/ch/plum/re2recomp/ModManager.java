@@ -701,6 +701,8 @@ final class ModManager {
         return m;
     }
 
+    private static final long[] MSG_VERSIONS = { 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 67305745L };
+
     /** Which mods replace something the game has; also written to mods/report.txt for the exported log. */
     private void check(List<Mod> enabled, List<File> sources, List<Integer> owners, java.util.Set<String> mine,
                        ApplyReport rep) throws IOException {
@@ -725,6 +727,15 @@ final class ModManager {
             }
             Mod m = enabled.get(i);
             s.append(m.name).append(": ").append(total).append(" file, cocok dengan game: ").append(hit).append('\n');
+            // the game may hold the same files under another format version: say which, such a mod needs converting
+            java.util.Set<String> other = new java.util.TreeSet<>();
+            int looked = 0;
+            for (String rel : filesOf(m)) {
+                if (!rel.contains(".msg.") || game.contains(PakFile.pathHash(rel)) || ++looked > 8) continue;
+                String stem = rel.substring(0, rel.indexOf(".msg.") + 5);
+                for (long v : MSG_VERSIONS) if (game.contains(PakFile.pathHash(stem + v))) other.add("msg." + v);
+            }
+            if (!other.isEmpty()) s.append("  game memakai versi lain: ").append(other).append('\n');
             // an encrypted game PAK cannot be read, so "no match" would be a guess then
             if (hit == 0 && total > 0 && !unreadable) rep.noMatch.add(m.name);
         }
