@@ -115,7 +115,7 @@
     <string name="mods_delete">Delete</string>
     <string name="mods_delete_confirm">Delete mod \"%1$s\"?</string>
     <string name="mods_err_unreadable">The selected file or folder could not be read.</string>
-    <string name="mods_err_not_zip">This is not a readable ZIP archive. Extract .rar / .7z files first and import the folder instead.</string>
+    <string name="mods_err_not_zip">This archive could not be read. ZIP, RAR and 7z are supported (without password). Otherwise extract it and import the folder.</string>
     <string name="mods_err_no_payload">No usable mod files found (expected a natives/x64 folder for RE2, natives/stm for RE3, or a .pak file).</string>
     <string name="imp_done_dlc">DLC found (%1$d): %2$s</string>
     <string name="imp_no_dlc">No DLC files found. DLC shows up in the game only when its files are in the folder you import.</string>

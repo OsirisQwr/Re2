@@ -298,7 +298,7 @@ public class Re2Activity extends SDLActivity {
                 // Set here because Mesa reads it once, when the first Vulkan instance is made.
                 // sysmem costs memory bandwidth, so Performance mode leaves Turnip to choose tiling itself.
                 // Turn Performance mode off if the picture breaks or the game hangs.
-                if (!perfMode) nativeSetenv("TU_DEBUG", "sysmem");
+                if (!perfMode && mayBeAdreno8()) nativeSetenv("TU_DEBUG", "sysmem");
             }
         }
 
@@ -380,6 +380,17 @@ public class Re2Activity extends SDLActivity {
                 renderW = sw;
                 renderH = sh;
             }
+        }
+    }
+
+    /** True for Adreno 8xx, and when the GPU cannot be read (as before this check). */
+    private static boolean mayBeAdreno8() {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                new java.io.FileReader("/sys/class/kgsl/kgsl-3d0/gpu_model"))) {
+            String s = r.readLine();
+            return s == null || s.replaceFirst("(?i)^adreno\\D*", "").startsWith("8");
+        } catch (java.io.IOException e) {
+            return true;
         }
     }
 
@@ -756,7 +767,11 @@ public class Re2Activity extends SDLActivity {
     }
 
     private void applyPadStyle() {
-        if (padView != null) padView.style(padPercent("pad_opacity") / 100f, padPercent("pad_size") / 100f, "re3".equals(gameId()));
+        if (padView == null) return;
+        String skin = Launcher.perGame(gamePrefs, "pad_skin", gameId());
+        // RE3 starts with the picture buttons; the others keep the lettered pad unless chosen
+        boolean icons = skin.isEmpty() ? "re3".equals(gameId()) : "icons".equals(skin);
+        padView.style(padPercent("pad_opacity") / 100f, padPercent("pad_size") / 100f, "re3".equals(gameId()), icons);
     }
 
     void setTouchMode(String mode) {

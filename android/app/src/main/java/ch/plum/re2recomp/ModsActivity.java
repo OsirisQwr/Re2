@@ -55,7 +55,7 @@ public class ModsActivity extends Activity {
         status = Orion.text(this, "", 12, Orion.INK_SOFT, false);
         col.addView(status);
         LinearLayout bar = new LinearLayout(this);
-        importZip = tool(bar, "Install ZIP", this::pickZip);
+        importZip = tool(bar, "Install ZIP / RAR / 7z", this::pickZip);
         importDir = tool(bar, "Install folder", this::pickDir);
         tool(bar, "Enable all", () -> run(() -> mods.setAll(true)));
         tool(bar, "Uninstall all mods", () -> run(() -> mods.setAll(false)));
@@ -374,7 +374,7 @@ public class ModsActivity extends Activity {
                 try {
                     ModManager.ImportResult r = tree
                             ? mods.importTree(getContentResolver(), u, name)
-                            : mods.importZip(getContentResolver(), u, name);
+                            : mods.importArchive(getContentResolver(), u, name);
                     for (ModManager.Mod m : r.mods) {
                         importedIds.add(m.id);
                         out.append(getString(R.string.mods_imported, m.name, m.files)).append('\n');

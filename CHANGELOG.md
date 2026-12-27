@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (RE3 touch buttons, driver switching, mod import)
+
+Not yet verified on a device.
+
+- RE3 has round picture buttons; "Gaya tombol sentuh" switches any game between pictures and lettering.
+- Phone "uinput" system devices no longer hide the touch controls.
+- Changing the Vulkan driver clears the driver's shader caches and waits for the old game process to end.
+- A running game is restarted when mods changed.
+- The mod manager imports RAR and 7z (and ZIPs Java cannot read), and a picked `natives`, `x64` or `stm` folder.
+- RE4 sets `TU_DEBUG=sysmem` only on Adreno 8xx.
+
 ## Unreleased (RE4 frame rate falling during play)
 
 - RE4 reports 4/6/8 GB of VRAM by preset instead of 16 GB (suspected memory pressure, not yet verified).

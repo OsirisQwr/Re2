@@ -27,6 +27,16 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import net.sf.sevenzipjbinding.ExtractAskMode;
+import net.sf.sevenzipjbinding.ExtractOperationResult;
+import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+import net.sf.sevenzipjbinding.IInArchive;
+import net.sf.sevenzipjbinding.IInStream;
+import net.sf.sevenzipjbinding.ISequentialOutStream;
+import net.sf.sevenzipjbinding.PropID;
+import net.sf.sevenzipjbinding.SevenZip;
+import net.sf.sevenzipjbinding.SevenZipException;
+
 /**
  * Mod manager that installs the way Fluffy Mod Manager does. Mods live in {@code <user>/mods/<id>/files/}.
  *
@@ -86,6 +96,12 @@ final class ModManager {
         indexFile = new File(root, "index.json");
         installedFile = new File(root, "installed.json");
         journalFile = new File(root, "invalidated.json");
+    }
+
+    /** Changes whenever the set of active mod files changes: a running game must then be restarted to see it. */
+    static String stamp(File userDir) {
+        File f = new File(userDir, "mods/installed.json");
+        return f.lastModified() + ":" + f.length();
     }
 
     // ------------------------------------------------------------------ index
@@ -161,7 +177,123 @@ final class ModManager {
 
     // ------------------------------------------------------------------ import
 
-    /** Imports a mod archive (ZIP). Every variant in it becomes a mod of its own, added disabled. */
+    /** Imports a mod archive (ZIP, RAR or 7z). Every variant in it becomes a mod of its own, added disabled. */
+    ImportResult importArchive(ContentResolver cr, Uri uri, String displayName) throws IOException {
+        try {
+            return importZip(cr, uri, displayName);
+        } catch (ModError e) {
+            if (e.res != R.string.mods_err_not_zip) throw e;       // a readable ZIP with a real problem
+        } catch (java.util.zip.ZipException | IllegalArgumentException e) {
+            // Deflate64 / LZMA entries or names that are not UTF-8
+        }
+        return import7z(cr, uri, displayName);
+    }
+
+    private ImportResult import7z(ContentResolver cr, Uri uri, String displayName) throws IOException {
+        synchronized (LOCK) {
+            GameLibrary.Archive.load();
+            File temp = new File(root, ".unpack");
+            deleteRecursive(temp);
+            if (!temp.mkdirs()) throw new IOException("cannot create " + temp);
+            Staging st = null;
+            try (android.os.ParcelFileDescriptor fd = cr.openFileDescriptor(uri, "r")) {
+                if (fd == null) throw new ModError(R.string.mods_err_unreadable);
+                try (java.io.FileInputStream file = new java.io.FileInputStream(fd.getFileDescriptor())) {
+                    IInArchive in = SevenZip.openInArchive(null, seekable(file.getChannel()));
+                    try {
+                        Map<Integer, String> entries = new LinkedHashMap<>();
+                        for (int i = 0, n = in.getNumberOfItems(); i < n; i++) {
+                            if (Boolean.TRUE.equals(in.getProperty(i, PropID.IS_FOLDER))) continue;
+                            String c = ModCore.cleanRel((String) in.getProperty(i, PropID.PATH));
+                            if (c != null) entries.put(i, c);
+                        }
+                        if (entries.isEmpty()) throw new ModError(R.string.mods_err_not_zip);
+                        st = new Staging(new ArrayList<>(entries.values()));
+                        List<Integer> wanted = new ArrayList<>();
+                        for (Map.Entry<Integer, String> e : entries.entrySet()) if (st.wants(e.getValue())) wanted.add(e.getKey());
+                        int[] indices = new int[wanted.size()];
+                        for (int i = 0; i < indices.length; i++) indices[i] = wanted.get(i);
+                        Extract out = new Extract(temp);
+                        try {
+                            in.extract(indices, false, out);
+                        } finally {
+                            out.close();
+                        }
+                        if (out.failed != null) throw new IOException(out.failed);
+                        for (int i : indices) {
+                            File part = new File(temp, Integer.toString(i));
+                            try (InputStream body = new java.io.FileInputStream(part)) {
+                                st.take(entries.get(i), body);
+                            }
+                            part.delete();
+                        }
+                    } finally {
+                        in.close();
+                    }
+                }
+                return st.register(displayName);
+            } catch (net.sf.sevenzipjbinding.SevenZipException e) {
+                if (st != null) st.discard();
+                throw new ModError(R.string.mods_err_not_zip);
+            } catch (IOException | RuntimeException e) {
+                if (st != null) st.discard();
+                throw e;
+            } finally {
+                deleteRecursive(temp);
+            }
+        }
+    }
+
+    private static IInStream seekable(java.nio.channels.FileChannel ch) {
+        return new IInStream() {
+            @Override public long seek(long off, int origin) throws SevenZipException {
+                try {
+                    long from = origin == SEEK_SET ? 0 : origin == SEEK_CUR ? ch.position() : ch.size();
+                    ch.position(from + off);
+                    return ch.position();
+                } catch (IOException e) { throw new SevenZipException(e); }
+            }
+            @Override public int read(byte[] data) throws SevenZipException {
+                try { return Math.max(0, ch.read(java.nio.ByteBuffer.wrap(data))); }
+                catch (IOException e) { throw new SevenZipException(e); }
+            }
+            @Override public void close() throws IOException { ch.close(); }
+        };
+    }
+
+    /** Writes each wanted entry to a file named after its index, so archive names never become paths. */
+    private static final class Extract implements IArchiveExtractCallback {
+        private final File dir;
+        private OutputStream out;
+        String failed;
+        Extract(File dir) { this.dir = dir; }
+
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+            if (mode != ExtractAskMode.EXTRACT) return null;
+            close();
+            try { out = new FileOutputStream(new File(dir, Integer.toString(index))); }
+            catch (IOException e) { throw new SevenZipException(e); }
+            return data -> {
+                try { out.write(data); }
+                catch (IOException e) { throw new SevenZipException(e); }
+                return data.length;
+            };
+        }
+        @Override public void setOperationResult(ExtractOperationResult r) {
+            close();
+            if (r != ExtractOperationResult.OK) failed = "archive is damaged or password protected (" + r + ")";
+        }
+        void close() {
+            if (out == null) return;
+            try { out.close(); } catch (IOException e) { failed = String.valueOf(e.getMessage()); }
+            out = null;
+        }
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+        @Override public void setTotal(long total) { }
+        @Override public void setCompleted(long done) { }
+    }
+
+    /** Imports a mod archive (ZIP). */
     ImportResult importZip(ContentResolver cr, Uri uri, String displayName) throws IOException {
         synchronized (LOCK) {
             List<String> names = new ArrayList<>();
@@ -202,7 +334,11 @@ final class ModManager {
     ImportResult importTree(ContentResolver cr, Uri tree, String displayName) throws IOException {
         synchronized (LOCK) {
             List<String[]> docs = new ArrayList<>();   // {docId, cleaned rel}
-            listTree(cr, tree, DocumentsContract.getTreeDocumentId(tree), "", docs, 0);
+            // the player may pick the "natives" folder itself, or the x64 / stm folder inside it
+            String picked = displayName == null ? "" : displayName.toLowerCase(Locale.ROOT);
+            String prefix = picked.equals("natives") ? "natives/"
+                    : picked.equals("x64") || picked.equals("stm") ? "natives/" + picked + "/" : "";
+            listTree(cr, tree, DocumentsContract.getTreeDocumentId(tree), prefix, docs, 0);
             List<String> names = new ArrayList<>();
             for (String[] d : docs) names.add(d[1]);
             Staging st = new Staging(names);

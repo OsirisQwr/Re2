@@ -684,6 +684,8 @@ public class Launcher extends Activity {
             choiceRow(gfx, "Thread shader", "shader_threads", new String[] { "", "2", "4" },
                     new String[] { "Otomatis", "2", "4" });
         }
+        choiceRow(gfx, "Gaya tombol sentuh", "pad_skin", new String[] { "", "icons", "classic" },
+                new String[] { "re3".equals(selected(this)) ? "Bawaan (ikon)" : "Bawaan (huruf)", "Ikon", "Huruf Xbox" });
         choiceRow(gfx, "Transparansi tombol sentuh", "pad_opacity", new String[] { "", "75", "50", "30", "15" },
                 new String[] { "100 %", "75 %", "50 %", "30 %", "15 %" });
         choiceRow(gfx, "Ukuran tombol sentuh", "pad_size", new String[] { "", "80", "90", "115", "130" },
@@ -908,7 +910,8 @@ public class Launcher extends Activity {
         Updater.check(this, false, status::setText);
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
-            finish();   // leaving the game returns to the library
+            if (starting) finishAfterStart = true;   // finishes once the game has been started
+            else finish();   // leaving the game returns to the library
         }
         getIntent().removeExtra("autostart");   // a later recreate() must not start the game again
         GamepadFocus.attach(this);
@@ -1092,6 +1095,7 @@ public class Launcher extends Activity {
     }
 
     private void launchGame(SharedPreferences p) {
+        if (starting) return;
         Intent i = new Intent(this, activityFor(selected(this)));
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());
@@ -1111,16 +1115,62 @@ public class Launcher extends Activity {
         } else {
             i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
         }
-        restartIfChanged(i, p);
+        int[] old = restartIfChanged(i, p);
         Look.prefs(this).edit().putLong("played_" + selected(this), System.currentTimeMillis()).apply();
-        startActivity(i);
+        startWhenGone(i, old, 0);
+    }
+
+    /**
+     * killProcess only asks: starting the game while the old process still holds the surface and the driver can
+     * leave a frozen black screen. Waits for it to be gone, at most 3 seconds.
+     */
+    private boolean starting, finishAfterStart;
+
+    private void startWhenGone(Intent i, int[] pids, int waited) {
+        android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
+        for (int pid : pids) {
+            if (waited < 3000 && new File("/proc/" + pid).exists()) {
+                starting = true;
+                later.postDelayed(() -> startWhenGone(i, pids, waited + 100), 100);
+                return;
+            }
+        }
+        Runnable go = () -> {
+            starting = false;
+            startActivity(i);
+            if (finishAfterStart) finish();
+        };
+        // the system needs a moment to take note of the death before it can start the process again
+        if (pids.length > 0) {
+            starting = true;
+            later.postDelayed(go, 300);
+        } else {
+            go.run();
+        }
+    }
+
+    /** Shader caches built by one Vulkan driver can hang another one. The JIT code cache is not touched. */
+    private void clearDriverCaches() {
+        File u = userDir(this);
+        deleteTree(new File(u, "vk_pipeline.cache"));
+        deleteTree(new File(u, "mesa_cache"));
+        deleteTree(new File(getCacheDir(), "mesa_cache"));
+        deleteTree(new File(u, "vkd3d-proton.cache"));
+        deleteTree(new File(u, "vkd3d-proton.cache.write"));
+    }
+
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        f.delete();
     }
 
     /**
      * A game left running in the background keeps the settings and Vulkan driver it started with. Play resumes it
      * while nothing changed; otherwise its process and task are dropped so it starts again with the new settings.
+     * Returns the processes that were told to die.
      */
-    private void restartIfChanged(Intent i, SharedPreferences p) {
+    private int[] restartIfChanged(Intent i, SharedPreferences p) {
         String game = selected(this);
         String now = p.getString(PREF_RES, defaultRes()) + "|" + p.getString(PREF_PRESET, defaultPreset())
                 + "|" + p.getInt(PREF_FPS, defaultFps()) + "|" + p.getBoolean(PREF_PERF, !isLowRamDevice())
@@ -1129,20 +1179,35 @@ public class Launcher extends Activity {
                 + "|" + FrameGen.multiplier(p) + "|" + FrameGen.lsfg(this, p)
                 + "|" + p.getInt(PREF_VRAM, 0) + "|" + p.getString(PREF_TU, "") + "|" + p.getString(PREF_ENV, "") + "|" + perGame(p, PREF_CPU_PRESET, game)
                 + "|" + perGame(p, PREF_VK_VER, game) + "|" + perGame(p, PREF_FL, game) + "|" + perGame(p, "interlaced", game)
-                + "|" + perGame(p, "frame_queue", game) + "|" + perGame(p, "shader_threads", game);
+                + "|" + perGame(p, "frame_queue", game) + "|" + perGame(p, "shader_threads", game)
+                + "|" + perGame(p, "pad_skin", game) + "|" + ModManager.stamp(userDir(this));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (now.equals(Look.prefs(this).getString("launched_" + game, ""))) return;
+        String driver = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto");
+        String lastDriver = Look.prefs(this).getString("driver_" + game, null);
+        boolean newDriver = lastDriver != null && !lastDriver.equals(driver);
+        if (!newDriver && now.equals(Look.prefs(this).getString("launched_" + game, ""))) {
+            Look.prefs(this).edit().putString("driver_" + game, driver).apply();
+            return new int[0];
+        }
         String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"
                 : game.equals("re3") ? ":game3" : ":game");
         android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
         java.util.List<android.app.ActivityManager.RunningAppProcessInfo> running = am.getRunningAppProcesses();
+        List<Integer> killed = new ArrayList<>();
         if (running != null) {
             for (android.app.ActivityManager.RunningAppProcessInfo r : running) {
-                if (process.equals(r.processName)) android.os.Process.killProcess(r.pid);
+                if (process.equals(r.processName)) {
+                    android.os.Process.killProcess(r.pid);
+                    killed.add(r.pid);
+                }
             }
         }
+        if (newDriver) clearDriverCaches();
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        Look.prefs(this).edit().putString("launched_" + game, now).apply();
+        Look.prefs(this).edit().putString("launched_" + game, now).putString("driver_" + game, driver).apply();
+        int[] pids = new int[killed.size()];
+        for (int k = 0; k < pids.length; k++) pids[k] = killed.get(k);
+        return pids;
     }
 
     private String packLabel(String kind) {

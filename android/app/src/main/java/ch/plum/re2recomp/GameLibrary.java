@@ -224,7 +224,7 @@ final class GameLibrary {
         private static boolean loaded;
 
         /** The Android build of 7-Zip-JBinding does not load its native library by itself. */
-        private static synchronized void load() throws IOException {
+        static synchronized void load() throws IOException {
             if (loaded) return;
             System.loadLibrary("7-Zip-JBinding");
             try { SevenZip.initLoadedLibraries(); }

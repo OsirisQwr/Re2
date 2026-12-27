@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.util.SparseArray;
 import android.view.InputDevice;
@@ -23,6 +24,8 @@ public class PadView extends View {
     static final int LT = 1 << 16, RT = 1 << 17, QUICK_TURN = 1 << 18;
     private float sizeScale = 1f;
     private boolean re3;
+    /** Round picture buttons placed like the mobile release of the games, instead of the Xbox lettering. */
+    private boolean icons;
 
     private static final class Btn {
         final String label; final int bits; final RectF r = new RectF(); final boolean round;
@@ -51,15 +54,17 @@ public class PadView extends View {
     private int held;
 
     /** Opacity 0.15..1, size 0.8..1.3; RE3 also gets a quick turn button. */
-    void style(float opacity, float scale, boolean quickTurn) {
+    void style(float opacity, float scale, boolean quickTurn, boolean iconButtons) {
         setAlpha(opacity);
         sizeScale = scale;
         re3 = quickTurn;
+        icons = iconButtons;
         if (getWidth() > 0) { release(); layoutButtons(getWidth(), getHeight()); invalidate(); }
     }
 
     static boolean isRealGamepad(InputDevice d) {
-        if (d == null || d.isVirtual()) return false;
+        // the same filter as the launcher's list: phone "uinput" system devices must not hide the touch controls
+        if (!Gamepads.isController(d)) return false;
         int src = d.getSources();
         boolean hasPad = (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
@@ -232,6 +237,44 @@ public class PadView extends View {
             if (layout.values[k] >= 0 && layout.values[k + 1] >= 0)
                 place(btns[i].r, layout.values[k] * w, layout.values[k + 1] * h);
         }
+        if (icons && !editing) layoutIcons(w, h, u);
+    }
+
+    private void circle(int i, float x, float y, float radius) {
+        btns[i].r.set(x - radius, y - radius, x + radius, y + radius);
+    }
+
+    /** Map and inventory upper left, pause and D-pad upper right, actions in an arc under the right thumb. */
+    private void layoutIcons(int w, int h, float u) {
+        circle(8, u * 3.3f, u * 2.0f, u * .65f);             // map
+        circle(3, u * 3.3f, u * 3.5f, u * .65f);             // inventory
+        circle(9, w - u * 1.1f, u * 1.1f, u * .62f);         // pause
+        float dx = w - u * 2.0f, dy = u * 3.6f, d = u * .8f, db = u * .43f;
+        circle(12, dx, dy - d, db);
+        circle(13, dx, dy + d, db);
+        circle(14, dx - d, dy, db);
+        circle(15, dx + d, dy, db);
+        circle(7, w - u * 4.0f, h - u * 2.9f, u * 1.2f);     // fire
+        circle(6, w - u * 2.5f, h - u * 5.2f, u * .85f);     // aim
+        circle(2, w - u * 4.8f, h - u * 5.5f, u * .85f);     // reload
+        circle(1, w - u * 1.4f, h - u * 3.2f, u * .95f);     // run / back
+        circle(0, w - u * 6.5f, h - u * 3.9f, u * .8f);      // interact
+        circle(4, w - u * 6.5f, h - u * 1.9f, u * .8f);      // sub-weapon
+        circle(5, w - u * 4.0f, h - u * .85f, u * .65f);     // dodge
+        circle(16, w - u * 1.6f, h - u * 1.15f, u * .85f);   // quick turn
+        circle(10, stickCx + stickR * 1.75f, h - u * 1.0f, u * .5f);
+        circle(11, stickCx + stickR * 1.75f, h - u * 2.4f, u * .5f);
+        rStickR = 0;                                         // the camera follows a drag on the free screen
+        toggle.setEmpty();
+        // shoulder buttons keep the size and place set in the launcher
+        for (int i = FIRST; i < END; i++) {
+            int k = (i - FIRST) * 2;
+            float radius = btns[i].r.width() / 2 * layout.percent(i - FIRST) / 100f;
+            float x = btns[i].r.centerX(), y = btns[i].r.centerY();
+            circle(i, x, y, radius);
+            if (layout.values[k] >= 0 && layout.values[k + 1] >= 0)
+                place(btns[i].r, layout.values[k] * w, layout.values[k + 1] * h);
+        }
     }
 
     private void place(RectF r, float x, float y) {
@@ -292,11 +335,13 @@ public class PadView extends View {
         fill.setColor(Color.argb(145, 255, 255, 255));
         cv.drawCircle(stickCx + lx * stickR, stickCy - ly * stickR, stickR * 0.4f, fill);
         /* Right Analog Stick (Camera Look) */
-        fill.setColor(Color.argb(58, 255, 255, 255));
-        cv.drawCircle(rStickCx, rStickCy, rStickR, fill);
-        cv.drawCircle(rStickCx, rStickCy, rStickR, stroke);
-        fill.setColor(Color.argb(145, 255, 255, 255));
-        cv.drawCircle(rStickCx + rx * rStickR, rStickCy - ry * rStickR, rStickR * 0.4f, fill);
+        if (rStickR > 0) {
+            fill.setColor(Color.argb(58, 255, 255, 255));
+            cv.drawCircle(rStickCx, rStickCy, rStickR, fill);
+            cv.drawCircle(rStickCx, rStickCy, rStickR, stroke);
+            fill.setColor(Color.argb(145, 255, 255, 255));
+            cv.drawCircle(rStickCx + rx * rStickR, rStickCy - ry * rStickR, rStickR * 0.4f, fill);
+        }
         for (Btn b : btns) {
             if (b.r.isEmpty()) continue;
             if (editing && (b.bits & (LB | RB | LT | RT)) != 0) {
@@ -310,10 +355,125 @@ public class PadView extends View {
                 continue;
             }
             boolean down = (held & b.bits) != 0;
+            if (icons && !editing) {
+                drawIconButton(cv, b, down);
+                continue;
+            }
             fill.setColor(down ? Color.argb(175, 218, 56, 58) : Color.argb(75, 0, 0, 0));
             if (b.round) { cv.drawOval(b.r, fill); cv.drawOval(b.r, stroke); }
             else { cv.drawRoundRect(b.r, 14, 14, fill); cv.drawRoundRect(b.r, 14, 14, stroke); }
             cv.drawText(icon(b.label), b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
+        }
+    }
+
+    private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+
+    private void drawIconButton(Canvas cv, Btn b, boolean down) {
+        float x = b.r.centerX(), y = b.r.centerY(), r = b.r.width() / 2;
+        fill.setColor(down ? Color.argb(175, 218, 56, 58) : Color.argb(75, 0, 0, 0));
+        cv.drawCircle(x, y, r, fill);
+        cv.drawCircle(x, y, r, stroke);
+        line.setColor(Color.argb(235, 255, 255, 255));
+        line.setStrokeWidth(Math.max(2f, r * .09f));
+        line.setStrokeCap(Paint.Cap.ROUND);
+        line.setStrokeJoin(Paint.Join.ROUND);
+        String tag = null;
+        cv.save();
+        cv.translate(x, y);
+        cv.scale(r, r);                     // the pictures are drawn in a circle of radius 1
+        line.setStrokeWidth(line.getStrokeWidth() / r);
+        line.setStyle(Paint.Style.STROKE);
+        path.reset();
+        switch (b.bits) {
+            case BACK:                      // folded map
+                path.moveTo(-.55f, -.35f); path.lineTo(-.18f, -.48f); path.lineTo(.18f, -.35f); path.lineTo(.55f, -.48f);
+                path.lineTo(.55f, .35f); path.lineTo(.18f, .48f); path.lineTo(-.18f, .35f); path.lineTo(-.55f, .48f);
+                path.close();
+                path.moveTo(-.18f, -.48f); path.lineTo(-.18f, .35f);
+                path.moveTo(.18f, -.35f); path.lineTo(.18f, .48f);
+                break;
+            case Y:                         // case with a handle
+                path.addRoundRect(-.55f, -.22f, .55f, .45f, .1f, .1f, Path.Direction.CW);
+                path.moveTo(-.22f, -.22f); path.lineTo(-.22f, -.45f); path.lineTo(.22f, -.45f); path.lineTo(.22f, -.22f);
+                path.moveTo(-.55f, .06f); path.lineTo(.55f, .06f);
+                break;
+            case START:
+                path.moveTo(-.2f, -.4f); path.lineTo(-.2f, .4f);
+                path.moveTo(.2f, -.4f); path.lineTo(.2f, .4f);
+                break;
+            case DPAD_UP: path.moveTo(-.4f, .2f); path.lineTo(0, -.25f); path.lineTo(.4f, .2f); break;
+            case DPAD_DOWN: path.moveTo(-.4f, -.2f); path.lineTo(0, .25f); path.lineTo(.4f, -.2f); break;
+            case DPAD_LEFT: path.moveTo(.2f, -.4f); path.lineTo(-.25f, 0); path.lineTo(.2f, .4f); break;
+            case DPAD_RIGHT: path.moveTo(-.2f, -.4f); path.lineTo(.25f, 0); path.lineTo(-.2f, .4f); break;
+            case RT:                        // pistol
+                path.moveTo(-.6f, -.32f); path.lineTo(.55f, -.32f); path.lineTo(.55f, -.05f); path.lineTo(.42f, -.05f);
+                path.lineTo(.55f, .45f); path.lineTo(.22f, .45f); path.lineTo(.08f, .02f); path.lineTo(-.6f, -.02f);
+                path.close();
+                path.moveTo(-.12f, .02f); path.quadTo(-.1f, .24f, .15f, .22f);
+                tag = "RT";
+                break;
+            case LT:                        // crosshair
+                path.addCircle(0, -.08f, .34f, Path.Direction.CW);
+                path.moveTo(0, -.6f); path.lineTo(0, -.3f);
+                path.moveTo(0, .14f); path.lineTo(0, .44f);
+                path.moveTo(-.52f, -.08f); path.lineTo(-.22f, -.08f);
+                path.moveTo(.22f, -.08f); path.lineTo(.52f, -.08f);
+                tag = "LT";
+                break;
+            case X:                         // cartridge in a turning arrow
+                path.addArc(-.6f, -.6f, .6f, .6f, -40, 290);
+                path.moveTo(.3f, -.66f); path.lineTo(.48f, -.38f); path.lineTo(.16f, -.3f);
+                path.moveTo(-.13f, .28f); path.lineTo(-.13f, -.1f); path.quadTo(0, -.45f, .13f, -.1f);
+                path.lineTo(.13f, .28f); path.close();
+                tag = "X";
+                break;
+            case B:                         // runner
+                path.addCircle(.14f, -.45f, .12f, Path.Direction.CW);
+                path.moveTo(.08f, -.25f); path.lineTo(-.08f, .1f); path.lineTo(.22f, .24f); path.lineTo(.18f, .52f);
+                path.moveTo(-.08f, .1f); path.lineTo(-.24f, .38f); path.lineTo(-.48f, .42f);
+                path.moveTo(.06f, -.2f); path.lineTo(-.24f, -.14f); path.lineTo(-.34f, .06f);
+                path.moveTo(.06f, -.2f); path.lineTo(.22f, -.02f); path.lineTo(.46f, -.04f);
+                tag = "B";
+                break;
+            case A:                         // open hand
+                path.moveTo(-.18f, .48f); path.lineTo(-.46f, .06f);
+                path.moveTo(-.46f, .06f); path.quadTo(-.38f, -.06f, -.24f, .08f);
+                path.lineTo(-.24f, -.38f); path.moveTo(-.07f, .02f); path.lineTo(-.07f, -.5f);
+                path.moveTo(.11f, .02f); path.lineTo(.11f, -.46f); path.moveTo(.29f, .04f); path.lineTo(.29f, -.32f);
+                path.moveTo(.29f, -.32f); path.lineTo(.29f, .2f); path.quadTo(.26f, .48f, .06f, .48f);
+                path.lineTo(-.18f, .48f);
+                tag = "A";
+                break;
+            case LB:                        // knife
+                path.moveTo(-.12f, .06f); path.lineTo(.44f, -.52f); path.quadTo(.46f, -.14f, .08f, .24f);
+                path.close();
+                path.moveTo(-.24f, -.04f); path.lineTo(.18f, .36f);
+                path.moveTo(-.06f, .16f); path.lineTo(-.42f, .5f);
+                tag = "LB";
+                break;
+            case RB:                        // dodge: a side step
+                path.moveTo(-.48f, -.14f); path.lineTo(.4f, -.14f);
+                path.moveTo(.14f, -.42f); path.lineTo(.46f, -.14f); path.lineTo(.14f, .12f);
+                tag = "RB";
+                break;
+            case QUICK_TURN:                // U turn
+                path.moveTo(.34f, .42f); path.lineTo(.34f, -.1f);
+                path.arcTo(-.34f, -.44f, .34f, .24f, 0, -180, false);
+                path.lineTo(-.34f, .34f);
+                path.moveTo(-.54f, .14f); path.lineTo(-.34f, .36f); path.lineTo(-.14f, .14f);
+                break;
+            default:
+                break;
+        }
+        cv.drawPath(path, line);
+        cv.restore();
+        if (b.bits == LS || b.bits == RS) cv.drawText(icon(b.label), x, y + text.getTextSize() / 3, text);
+        if (tag != null) {
+            float size = text.getTextSize();
+            text.setTextSize(Math.min(size * .75f, r * .3f));
+            cv.drawText(icon(tag), x, y + r * .87f, text);
+            text.setTextSize(size);
         }
     }
 
