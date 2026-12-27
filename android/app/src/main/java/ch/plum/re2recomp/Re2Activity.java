@@ -295,7 +295,9 @@ public class Re2Activity extends SDLActivity {
                 nativeSetenv("W64_VKD3D_DIR", vkd3d);
                 // Turnip on Adreno 8xx: render without tiling (advised by the A8xx driver builds).
                 // Set here because Mesa reads it once, when the first Vulkan instance is made.
-                nativeSetenv("TU_DEBUG", "sysmem");
+                // sysmem costs memory bandwidth, so Performance mode leaves Turnip to choose tiling itself.
+                // Turn Performance mode off if the picture breaks or the game hangs.
+                if (!perfMode) nativeSetenv("TU_DEBUG", "sysmem");
             }
         }
 
@@ -328,8 +330,10 @@ public class Re2Activity extends SDLActivity {
 
         /* Internal render resolution scaling (preserving exact device aspect ratio) */
         String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
+        nativeSetenv("W64_RES_MODE", resMode);
         if ("re4".equals(gameId())) {
-            // RE4 draws a 1920x1080 picture whatever it is told: give it that buffer, shown at 16:9
+            // RE4 draws a 1920x1080 picture whatever it is told: give it that buffer, shown at 16:9.
+            // The chosen resolution becomes the game's internal Image Quality (android_main.c).
             renderW = 1920;
             renderH = 1080;
             mSurface.getHolder().setFixedSize(renderW, renderH);
@@ -527,6 +531,7 @@ public class Re2Activity extends SDLActivity {
     }
 
     private String renderResolution() {
+        if ("re4".equals(gameId())) return "1920×1080";   // output size; Image Quality sets the internal one
         DisplayMetrics dm = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
         int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
