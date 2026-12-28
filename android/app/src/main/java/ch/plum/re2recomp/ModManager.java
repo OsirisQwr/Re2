@@ -591,6 +591,8 @@ final class ModManager {
     // ------------------------------------------------------------------ apply (library -> game)
 
     private static final String GAME = "game:";
+    /** installed.json key of a patch PAK in the overlay. */
+    private static final String PATCH = "patch:";
 
     /**
      * Makes the game match the enabled mods. Each mod's loose files are packed into a patch PAK of its own, placed after
@@ -614,31 +616,33 @@ final class ModManager {
             ApplyReport rep = new ApplyReport();
             rep.overridden = plan.overridden;
 
-            // our patches from last time; "owner|source|size" guards against deleting a file the game brought since
-            java.util.Set<String> ours = new java.util.HashSet<>();
+            // Earlier versions put their patches into the game folder: take those out. "owner|source|size" guards
+            // against deleting a file the game brought since. Loose files they copied into the overlay go as well.
+            java.util.Set<String> ours = new java.util.HashSet<>(); // our patches in the overlay
             for (Map.Entry<String, String> e : prev.entrySet()) {
-                if (!e.getKey().startsWith(GAME)) continue;
-                File f = new File(gameDir, e.getKey().substring(GAME.length()));
-                String[] v = e.getValue().split("\\|");
-                if (f.isFile() && v.length == 3 && Long.toString(f.length()).equals(v[2])) ours.add(f.getName());
-            }
-            // loose files an older version copied into the overlay
-            for (String key : prev.keySet()) {
-                if (key.startsWith(GAME)) continue;
-                File f = new File(overlay, key);
-                if (f.isFile()) f.delete();
-                prune(f.getParentFile());
+                String key = e.getKey();
+                if (key.startsWith(GAME)) {
+                    File f = new File(gameDir, key.substring(GAME.length()));
+                    String[] v = e.getValue().split("\\|");
+                    if (f.isFile() && v.length == 3 && Long.toString(f.length()).equals(v[2]) && !f.delete())
+                        throw new IOException("cannot remove " + f);
+                } else if (key.startsWith(PATCH)) {
+                    ours.add(key.substring(PATCH.length()));
+                } else {
+                    File f = new File(overlay, key);
+                    if (f.isFile()) f.delete();
+                    prune(f.getParentFile());
+                }
             }
 
             File base = GameContent.childCI(gameDir, GameContent.BASE_PAK);
             if (base == null && !enabled.isEmpty()) throw new IOException(GameContent.BASE_PAK + " tidak ditemukan");
             int major = base == null ? 4 : PakFile.majorOf(base);
 
-            java.util.Set<String> mine = new java.util.HashSet<>(ours);
             java.util.Set<Long> game = new java.util.HashSet<>();
             StringBuilder stockInfo = new StringBuilder();
             boolean unreadable = false;
-            for (File f : GameContent.stockPaks(gameDir, mine)) {
+            for (File f : GameContent.stockPaks(gameDir, java.util.Collections.<String>emptySet())) {
                 try {
                     PakFile p = PakFile.open(f);
                     stockInfo.append("PAK game ").append(f.getName()).append(": v").append(p.major).append(", flags=")
@@ -688,25 +692,27 @@ final class ModManager {
                 rep.active += names.size();
             }
 
+            // The patches go into the overlay, never into the game folder: the runtime opens an overlay file in place
+            // of a game path of the same name, so the game finds them as the patches following its own.
             Map<String, String> now = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : prev.entrySet())
-                if (e.getKey().startsWith(GAME) && ours.contains(e.getKey().substring(GAME.length()))) now.put(e.getKey(), e.getValue());
+            for (String name : ours) now.put(PATCH + name, prev.get(PATCH + name));
 
-            int first = GameContent.nextPatch(gameDir, ours);
+            int first = GameContent.nextPatch(gameDir, java.util.Collections.<String>emptySet());
             java.util.Set<String> placed = new java.util.HashSet<>();
+            if (!sources.isEmpty() && !overlay.isDirectory() && !overlay.mkdirs())
+                throw new IOException("cannot create " + overlay);
             for (int i = 0; i < sources.size(); i++) {
                 File src = sources.get(i);
                 String name = GameContent.patchName(first + i);
-                File dst = new File(gameDir, name);
+                File dst = new File(overlay, name);
                 String value = enabled.get(owners.get(i)).id + "|" + src.getName().replace('|', '_') + "|" + src.length();
-                if (!(ours.contains(name) && value.equals(now.get(GAME + name)))) {
-                    if (dst.exists() && !ours.contains(name)) throw new IOException("patch number already taken: " + name);
+                if (!(dst.isFile() && dst.length() == src.length() && value.equals(now.get(PATCH + name)))) {
                     File part = new File(dst.getPath() + ".part");
                     try (InputStream in = new java.io.FileInputStream(src)) { copy(in, part); }
-                    // old file away first, then the record, then the new name: a crash never leaves an unrecorded patch
-                    if (dst.exists() && !dst.delete()) throw new IOException("cannot replace " + dst);
-                    now.put(GAME + name, value);
+                    // record first, then the name: a crash never leaves an unrecorded patch
+                    now.put(PATCH + name, value);
                     writeInstalled(merge(prev, now));
+                    if (dst.exists() && !dst.delete()) throw new IOException("cannot replace " + dst);
                     if (!part.renameTo(dst)) throw new IOException("cannot write " + dst);
                 }
                 placed.add(name);
@@ -714,8 +720,8 @@ final class ModManager {
             }
             for (String name : ours) {
                 if (placed.contains(name)) continue;
-                new File(gameDir, name).delete();
-                now.remove(GAME + name);
+                new File(overlay, name).delete();
+                now.remove(PATCH + name);
             }
             writeInstalled(now);
             check(enabled, sources, owners, game, stockInfo.toString(), unreadable, rep);
