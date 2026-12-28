@@ -10,19 +10,42 @@ A clean-room x86-64 → ARM64 recompilation runtime for **Resident Evil 2 / Bioh
 
 > **Legal Notice:** You must own a legal PC copy of *Resident Evil 2 / Biohazard RE:2* (Steam DX11 non-RT beta branch: `dx11_non-rt`). The APK contains only open-source engine/runtime code and compiles functions on-device from your own `re2.exe` into a persistent local cache.
 
-## Android ARM64 Hardware Screenshots (AYN Odin3 · Adreno 830 & Galaxy Tab S8 Ultra · Adreno 730)
+## Screenshots
 
-| Playable 3D Gas Station (`59.8 fps` · Odin3 720p Balanced) | MIZOIL Interior & Flashlight (`59.8 fps` · Odin3 720p Balanced) |
-|---|---|
-| ![Gas Station 3D Gameplay](docs/images/android-gas-station-3d.jpg) | ![Gas Station Flashlight Interior](docs/images/android-gas-station-flashlight.jpg) |
+### Launcher
 
-| Galaxy Tab S8 Ultra (`30.0 fps` locked · Adreno 730 · Turnip 26) | Native 720p High (`50.5 fps` · Odin3 4 GB Tex) |
+| Game library | Appearance settings |
 |---|---|
-| ![Tab S8 Ultra Gas Station 30 FPS](docs/images/android-tabs8u-gas-station-30fps.jpg) | ![Gas Station 720p High](docs/images/android-gas-station-high.jpg) |
+| ![Game library](docs/images/app-library.jpg) | ![Appearance settings](docs/images/app-appearance.jpg) |
+| Continue the last game, filter by installed or not added, and browse the covers. | Dark, Black, Light or System theme with a choice of accent colours. |
 
-| Verified `8.00 GB` VRAM & Graphics Settings | Bilingual Android Launcher (DE / EN) |
+### Mod Manager
+
+![Mod Manager](docs/images/app-mod-manager.jpg)
+
+Install mods from ZIP, RAR, 7z or a folder, switch them on and off, search them by name or category, and see a preview image.
+
+### Resident Evil 3 in game
+
+| Main menu in Indonesian | Costume mod |
 |---|---|
-| ![Graphics VRAM Settings](docs/images/android-graphics-vram.jpg) | ![Android Launcher](docs/images/android-launcher-de.jpg) |
+| ![Main menu in Indonesian](docs/images/re3-main-menu.jpg) | ![Costume mod](docs/images/re3-costume-mod.jpg) |
+| Touch controls, the fast-forward and Skip buttons, and the performance HUD. | A costume mod running in game, with the HUD showing FPS, CPU, RAM, temperature and battery. |
+
+### Resident Evil 2 in game
+
+| Main menu | Indonesian subtitles |
+|---|---|
+| ![Main menu](docs/images/re2-main-menu.jpg) | ![Indonesian subtitles](docs/images/re2-indonesian-subtitles.jpg) |
+| Frame generation (FG 2×) and 4× fast-forward switched on. | Gameplay with a costume mod and Indonesian subtitles. |
+
+![Pause menu with the IGTC translation](docs/images/re2-pause-igtc.jpg)
+
+Pause menu with the Indonesian translation mod by IGTC (Indonesia Game Translator Community).
+
+> FPS and temperature readings in these pictures are moments from one phone session, not benchmarks.
+
+## Hardware verification
 
 > **Hardware Verification (`v0.3.2`):**
 > - **AYN Odin3 (Snapdragon 8 Elite · Adreno 830 · 16 GB RAM · Android 15 · System Vulkan):** **`59.7–59.8 fps`** at **720p Low**, **`58.9–59.8 fps`** at **720p Balanced** (Default: `3 GB` High textures, HBAO+, SSR, SSSS, Contact Shadows, `75–78%` GPU @ `1050 MHz`, `thermal_pwrlevel=0`), **`55.6–56.4 fps`** at **900p Balanced** (`p99 19.0 ms`, `thermal_pwrlevel=2`), and **`50.3–50.5 fps`** at **720p High** (`4 GB` textures, Native 100%, `thermal_pwrlevel=0`).
