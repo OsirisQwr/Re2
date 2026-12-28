@@ -10,7 +10,7 @@ import java.util.Map;
  * Android-free logic of the mod manager: archive layout detection (Fluffy-style RE Engine mods),
  * path sanitising and load-order resolution. Kept dependency-free so it can be unit tested with plain javac.
  *
- * A usable payload for the DX11 build is
+ * A usable payload is
  *   - loose files under {@code natives/x64/...} (RE2) or {@code natives/stm/...} (RE3), or
  *   - PAK mods (any file name; they are installed as the next free game patch).
  * Everything else (readme, screenshots, modinfo.ini) is metadata and is not installed.
@@ -39,10 +39,6 @@ final class ModCore {
         return out.length() == 0 ? null : out.toString();
     }
 
-    /** File versions that only the ray-tracing builds (RE2, RE3, RE7) use. */
-    private static final java.util.regex.Pattern RT_FILE = java.util.regex.Pattern.compile(
-            "\\.(tex\\.3[45]|mesh\\.2109108288|mesh\\.220128762|mdf2\\.21)(\\.|$)");
-
     /** The loose-file tree the DX11 build reads: RE2 and RE7 use natives/x64, RE3 natives/stm. */
     static String natives(boolean re3) { return re3 ? "natives/stm/" : "natives/x64/"; }
 
@@ -60,17 +56,10 @@ final class ModCore {
 
     static boolean isPayloadPath(String rel) { return isPayloadPath(rel, false); }
 
-    /** Payload, relative to a mod root: DX11 (non-RT) loose files, or a PAK lying directly in the root. */
+    /** Payload, relative to a mod root: loose files of any format version, or a PAK lying directly in the root. */
     static boolean isPayloadPath(String rel, boolean re3) {
-        if (treeAt(rel) == 0) return !RT_FILE.matcher(rel).find();
+        if (treeAt(rel) == 0) return true;
         return rel.indexOf('/') < 0 && rel.endsWith(".pak");
-    }
-
-    static boolean isRayTracingPath(String rel) { return isRayTracingPath(rel, false); }
-
-    /** A loose file of the ray-tracing build: other file formats, which the DX11 build cannot read. */
-    static boolean isRayTracingPath(String rel, boolean re3) {
-        return treeAt(rel) >= 0 && RT_FILE.matcher(rel).find();
     }
 
     /** DLL / REFramework / Lua plug-ins need a real Windows loader and cannot run here. */
@@ -92,7 +81,6 @@ final class ModCore {
         for (String f : cleaned) {
             if (isUnsupported(f)) continue;
             int at = treeAt(f);
-            if (at >= 0 && RT_FILE.matcher(f).find()) continue;
             if (at >= 0) out.add(at == 0 ? "" : f.substring(0, at - 1));
             else if (f.endsWith(".pak") && ("/" + f).indexOf("/natives/") < 0)
                 out.add(f.substring(0, Math.max(0, f.lastIndexOf('/'))));
