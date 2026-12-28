@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pe_open">Edit button layout</string>
+    <string name="pe_picture">Picture</string>
+    <string name="pe_look">Look</string>
+    <string name="pe_reset">Reset button</string>
+    <string name="pe_reset_all">Reset all</string>
+    <string name="pe_cancel">Cancel</string>
+    <string name="pe_save">Save</string>
+</resources>

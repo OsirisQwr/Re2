@@ -139,7 +139,7 @@ public class PadView extends View {
     }
 
     public void hideForGamepad() {
-        if (shown) {
+        if (shown && !editing) {
             shown = false;
             release();
             invalidate();
@@ -150,7 +150,7 @@ public class PadView extends View {
     static final String LAYOUT_CLASSIC = "hud_classic", LAYOUT_ICONS = "hud_icons";
     private static final String OLD_KEY = "shoulder_positions";
     private final HudLayout classicLayout, iconsLayout;
-    private final boolean editing;
+    private boolean editing;
     private int dragging = -1, selected = 6; // LT
     private Runnable selectionChanged;
 
@@ -186,6 +186,33 @@ public class PadView extends View {
     // ---- editor -------------------------------------------------------------------------------------------------
 
     int selectedIndex() { return selected; }
+
+    /** The editor over a running game: the controls show and are dragged instead of pressed. */
+    void setEditing(boolean on) {
+        release();
+        editing = on;
+        dragging = -1;
+        if (on) shown = true;
+        else applyMode(mode);
+        relayout();
+        if (on) select(selected);
+    }
+
+    /** The next (1) or previous (-1) control that is on screen. */
+    void selectStep(int dir) {
+        int i = selected;
+        do i = (i + dir + IDS.length) % IDS.length; while (i != selected && !present(i));
+        selected = i;
+        changed();
+    }
+
+    /** Default, then each built-in picture in turn. */
+    void nextPicture() {
+        String now = iconSpec();
+        int at = -1;
+        for (int i = 0; i < PICTURES.length; i++) if (("b:" + PICTURES[i]).equals(now)) at = i;
+        setIcon(at + 1 < PICTURES.length ? "b:" + PICTURES[at + 1] : "");
+    }
 
     void select(int index) {
         if (index >= 0 && index < IDS.length && present(index)) selected = index;
@@ -290,7 +317,7 @@ public class PadView extends View {
         else btns[16].r.setEmpty();
         text.setTextSize(u * 0.42f);
         if (icons) layoutIcons(w, h, u);
-        if (re3) rStickR = 0;
+        rStickR = 0;   // no right stick on screen in any game: the camera follows a finger dragged on the free screen
         applyLayout(w, h);
         if (editing && !present(selected)) selected = 0;
     }
@@ -439,13 +466,6 @@ public class PadView extends View {
             text.setTextSize(size * item.size / 100f);
             cv.drawText(icon(b.label), b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
             text.setTextSize(size);
-        }
-        if (lookId >= 0 && rsMoved) {   // floating right analog under the dragging finger
-            fill.setColor(Color.argb(45, 255, 255, 255));
-            cv.drawCircle(rsX0, rsY0, stickR, fill);
-            cv.drawCircle(rsX0, rsY0, stickR, stroke);
-            fill.setColor(Color.argb(145, 255, 255, 255));
-            cv.drawCircle(rsX0 + rx * stickR, rsY0 - ry * stickR, stickR * 0.4f, fill);
         }
         if (editing) drawSelection(cv);
     }

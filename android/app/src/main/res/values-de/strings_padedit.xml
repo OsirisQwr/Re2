@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pe_open">Tastenlayout bearbeiten</string>
+    <string name="pe_picture">Bild</string>
+    <string name="pe_look">Aussehen</string>
+    <string name="pe_reset">Taste zurücksetzen</string>
+    <string name="pe_reset_all">Alle zurücksetzen</string>
+    <string name="pe_cancel">Abbrechen</string>
+    <string name="pe_save">Speichern</string>
+</resources>

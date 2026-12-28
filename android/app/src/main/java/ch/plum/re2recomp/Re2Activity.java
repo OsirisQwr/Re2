@@ -462,6 +462,10 @@ public class Re2Activity extends SDLActivity {
             if (event.getAction() == KeyEvent.ACTION_UP) menu.back();
             return true;
         }
+        if (kc == KeyEvent.KEYCODE_BACK && padEditBar != null) {   // Back drops the changes
+            if (event.getAction() == KeyEvent.ACTION_UP) padEditCancel.cancel();
+            return true;
+        }
         if (kc == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) nativeKey(0x1B /* VK_ESCAPE */, true);
             else if (event.getAction() == KeyEvent.ACTION_UP) nativeKey(0x1B /* VK_ESCAPE */, false);
@@ -607,14 +611,65 @@ public class Re2Activity extends SDLActivity {
         } catch (Throwable ignored) { }
     }
 
+    private android.view.View padEditBar;
+
+    /** Edit the touch controls over the running game; Cancel puts back what was there. */
+    void startPadEdit() {
+        if (padView == null || mLayout == null || padEditBar != null) return;
+        String classic = padView.classicText(), pictures = padView.iconsText();
+        Boolean look = hudPictures;
+        boolean[] lookChanged = { false };
+        padView.setEditing(true);
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(this) {
+            @Override public boolean onTouchEvent(android.view.MotionEvent e) { return false; }
+        };
+        PadEditBar bar = new PadEditBar(this, padView, new PadEditBar.Actions() {
+            @Override public void toggleLook() {
+                hudPictures = !(hudPictures != null ? hudPictures : Gamepads.pictureHud(Re2Activity.this, gamePrefs, gameId()));
+                lookChanged[0] = !lookChanged[0];
+                applyPadStyle();
+            }
+
+            @Override public void done(boolean save) {
+                if (save) {
+                    SharedPreferences.Editor e = gamePrefs.edit();
+                    padView.saveLayouts(e);
+                    if (lookChanged[0]) e.putString("pad_skin_" + gameId(), hudPictures ? "icons" : "classic");
+                    e.apply();
+                } else {
+                    hudPictures = look;
+                    padView.setLayouts(classic, pictures);
+                    applyPadStyle();
+                }
+                padView.setEditing(false);
+                mLayout.removeView(holder);
+                padEditBar = null;
+                menuClosed();
+            }
+        });
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(0, Orion.dp(this, 8), 0, Orion.dp(this, 8));
+        holder.addView(bar, lp);
+        mLayout.addView(holder,
+                new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        padEditBar = holder;
+        padEditCancel = bar;
+        menuButton.setVisibility(View.GONE);
+        updateSkipButton();
+    }
+
+    private PadEditBar padEditCancel;
+
     void toggleMenu() {
-        if (menu == null) return;
+        if (menu == null || padEditBar != null) return;
         if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); snowView.setVisibility(View.VISIBLE); updateSkipButton(); }
     }
 
     /** A tap on the HUD opens its page of the game menu. */
     private void openHudMenu() {
-        if (menu == null || menu.isOpen()) return;
+        if (menu == null || menu.isOpen() || padEditBar != null) return;
         menuButton.setVisibility(View.GONE);
         menu.open(GameMenu.Page.HUD);
         snowView.setVisibility(View.VISIBLE);
@@ -671,7 +726,7 @@ public class Re2Activity extends SDLActivity {
         if (skipButton == null) return;
         skipButton.setText("▶▶ " + skipPrefs.getInt(PREF_SKIP_SPEED, 4) + "×");
         skipButton.setBackground(Orion.pill(skipping ? 0xE6D32F2F : 0x80000000, 0x40FFFFFF, 12, this));
-        boolean shown = skipPrefs.getBoolean(PREF_SKIP_BUTTON, true) && (menu == null || !menu.isOpen());
+        boolean shown = skipPrefs.getBoolean(PREF_SKIP_BUTTON, true) && (menu == null || !menu.isOpen()) && padEditBar == null;
         skipButton.setVisibility(shown ? View.VISIBLE : View.GONE);
         if (cutButton != null) cutButton.setVisibility(shown ? View.VISIBLE : View.GONE);
     }

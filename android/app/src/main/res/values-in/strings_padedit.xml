@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pe_open">Edit tata letak tombol</string>
+    <string name="pe_picture">Gambar</string>
+    <string name="pe_look">Tampilan</string>
+    <string name="pe_reset">Reset tombol</string>
+    <string name="pe_reset_all">Reset semua</string>
+    <string name="pe_cancel">Batal</string>
+    <string name="pe_save">Simpan</string>
+</resources>

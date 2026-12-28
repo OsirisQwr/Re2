@@ -519,6 +519,10 @@ final class GameMenu extends FrameLayout {
         TextView note = Orion.text(c, c.getString(R.string.o_touch_note), 11, Orion.INK_FAINT, false);
         note.setPadding(Orion.dp(c, 6), Orion.dp(c, 4), Orion.dp(c, 6), 0);
         add(note, 8);
+        add(Orion.button(c, c.getString(R.string.pe_open), true, () -> {
+            close();
+            game.startPadEdit();
+        }), 10);
         padSlider(c, "Transparansi tombol", "pad_opacity", 15, 100);
         padSlider(c, "Ukuran tombol", "pad_size", 80, 130);
         padSlider(c, "Sensitivitas analog R", "look_sens", 25, 300);
