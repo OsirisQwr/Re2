@@ -64,7 +64,7 @@ import java.util.List;
 public class HomeActivity extends Activity {
     private static final String[] IDS = GameLibrary.GAMES;
     private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4", "Resident Evil Village" };
-    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", null, null };
+    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", "eR1jueJOXPo", "QKocYiRHYlI" };
     private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E, 0xFF5A4A2A, 0xFF33424F };
     private static final String PREF_NET = "trailer_net";   // 0 off, 1 Wi-Fi only, 2 Wi-Fi and mobile data
     private static final String PREF_SOUND = "trailer_sound";
