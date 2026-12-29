@@ -15,13 +15,21 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-too
 
 ARG ANDROID=1
 ENV ANDROID_SDK=/sdk ANDROID_HOME=/sdk
+# Google's SDK downloads sometimes arrive broken ("Error on ZipFile unknown archive"): retry them.
 RUN if [ "$ANDROID" = 1 ]; then \
       mkdir -p /sdk/cmdline-tools && cd /tmp && \
-      curl -sSL -o clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip && \
+      curl -fsSL --retry 5 --retry-all-errors -o clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip && \
       unzip -q clt.zip && mv cmdline-tools /sdk/cmdline-tools/latest && rm clt.zip && \
       yes | /sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null && \
-      /sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" \
-        "ndk;27.3.13750724" "cmake;3.31.6" "platform-tools" >/dev/null; \
+      ok=0 && \
+      for n in 1 2 3 4 5 6; do \
+        if /sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" \
+             "ndk;27.3.13750724" "cmake;3.31.6" "platform-tools" >/dev/null \
+           && [ -f /sdk/platforms/android-35/android.jar ] && [ -x /sdk/build-tools/35.0.0/apksigner ] \
+           && [ -d /sdk/ndk/27.3.13750724/toolchains ] && [ -x /sdk/cmake/3.31.6/bin/cmake ] \
+           && [ -x /sdk/platform-tools/adb ]; then ok=1; break; fi; \
+        echo "SDK download failed (attempt $n), retrying"; rm -rf /sdk/.temp /sdk/.downloadIntermediates; sleep $((n * 20)); \
+      done && [ "$ok" = 1 ]; \
     fi
 ENV PATH=/opt/cargo/bin:/sdk/platform-tools:$PATH
 WORKDIR /w
