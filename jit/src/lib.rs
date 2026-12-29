@@ -3,6 +3,7 @@
 
 pub mod arena;
 pub mod cache;
+pub mod cheats;
 pub mod cpu;
 pub mod decoder;
 pub mod lower;
@@ -159,6 +160,7 @@ pub unsafe extern "C" fn w64_jit_init(
     if image_bytes.is_null() || image_size == 0 {
         return -1;
     }
+    cheats::init(image_base, image_size);
     let eng = engine();
     let pe = MappedPe::from_memory(image_base, image_bytes, image_size);
     let pe_slice = core::slice::from_raw_parts(image_bytes, image_size);

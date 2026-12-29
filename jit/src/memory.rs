@@ -449,6 +449,7 @@ pub static EH_CALL_HOOK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut(
 
 #[inline(always)]
 pub unsafe fn invoke_jit(c: *mut SeCpu, target: u64, func: SeNtFn64, has_eh: bool) -> i32 {
+    crate::cheats::on_enter(c, target);
     if has_eh {
         let h = EH_CALL_HOOK.load(Ordering::Acquire);
         if !h.is_null() {
