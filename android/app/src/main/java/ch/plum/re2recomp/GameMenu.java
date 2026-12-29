@@ -29,7 +29,7 @@ import ch.plum.re2recomp.hud.PowerPlan;
  * Everything but resolution and graphics preset applies at once and is remembered.
  */
 final class GameMenu extends FrameLayout {
-    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS, FRAMEGEN, SKIP }
+    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS, FRAMEGEN, SKIP, CHEAT }
 
     private final Re2Activity game;
     private final SharedPreferences prefs;
@@ -109,6 +109,7 @@ final class GameMenu extends FrameLayout {
             case CONTROLS: controls(c); break;
             case FRAMEGEN: frameGen(c); break;
             case SKIP: skip(c); break;
+            case CHEAT: cheat(c); break;
         }
     }
 
@@ -137,6 +138,7 @@ final class GameMenu extends FrameLayout {
             case CONTROLS: return game.getString(R.string.o_touch_controls);
             case FRAMEGEN: return game.getString(R.string.fg_title);
             case SKIP: return game.getString(R.string.skip_title);
+            case CHEAT: return "Cheat";
             default: return game.getString(R.string.app_name);
         }
     }
@@ -163,10 +165,30 @@ final class GameMenu extends FrameLayout {
         add(g, 2);
     }
 
+    // ---- cheats -----------------------------------------------------------------------------------------------
+
+    private void cheat(Context c) {
+        LinearLayout g = Orion.group(c, null);
+        cheatRow(c, g, "God Mode", 1, 0);
+        cheatRow(c, g, "Peluru tak habis", 2, 1);
+        add(g, 2);
+    }
+
+    private void cheatRow(Context c, LinearLayout g, String name, int bit, int index) {
+        int hits = Re2Activity.nativeCheatStatus(index);
+        String note = hits < 0 ? "Belum tersedia (masuk gameplay dulu / exe tidak cocok)" : "Hook siap · terpicu " + hits + "×";
+        g.addView(Orion.switchRow(c, name, note, (Re2Activity.cheats & bit) != 0, on -> {
+            Re2Activity.cheats = on ? Re2Activity.cheats | bit : Re2Activity.cheats & ~bit;
+            Re2Activity.nativeSetCheats(Re2Activity.cheats);
+        }).view);
+    }
+
     // ---- main -------------------------------------------------------------------------------------------------
 
     private void main(Context c) {
         LinearLayout g = Orion.group(c, null);
+        if (game.getClass() == Re2Activity.class)
+            g.addView(Orion.row(c, "Cheat", null, null, chevron(c), () -> open(Page.CHEAT)).view);
         g.addView(Orion.row(c, c.getString(R.string.skip_title), null,
                 c.getString(game.isSkipping() ? R.string.o_on : R.string.o_off), chevron(c), () -> open(Page.SKIP)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_display), null, null, chevron(c), () -> open(Page.DISPLAY)).view);

@@ -162,6 +162,10 @@ public class Re2Activity extends SDLActivity {
     static native long[] nativeBootStats();
     static native void nativeSetFpsLimit(int fps);
     static native void nativeSetGameSpeed(int speed);
+    static native void nativeSetCheats(int flags);
+    static native int nativeCheatStatus(int index);
+    /** Active cheats (bit 1 = god mode, bit 2 = infinite ammo); reset on every launch. */
+    static int cheats;
     static native int nativeGetFpsLimit();
     static native long[] nativePresentStamps(long since);
     static native void nativeSetFrameGen(int multiplier, int flow, boolean light);
@@ -577,6 +581,19 @@ public class Re2Activity extends SDLActivity {
         cp.leftMargin = Orion.dp(this, 10);
         cp.topMargin = top + Orion.dp(this, 100);
         mLayout.addView(cutButton, cp);
+        if (getClass() == Re2Activity.class) {
+            cheats = 0;
+            nativeSetCheats(0);
+            cheatButton = Orion.text(this, "CHEAT", 13, 0xFFFFFFFF, true);
+            cheatButton.setGravity(android.view.Gravity.CENTER);
+            cheatButton.setBackground(Orion.pill(0x80000000, 0x40FFFFFF, 12, this));
+            cheatButton.setOnClickListener(v -> openCheats());
+            RelativeLayout.LayoutParams hp = new RelativeLayout.LayoutParams(Orion.dp(this, 64), Orion.dp(this, 40));
+            hp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+            hp.leftMargin = Orion.dp(this, 10);
+            hp.topMargin = top + Orion.dp(this, 150);
+            mLayout.addView(cheatButton, hp);
+        }
         updateSkipButton();
 
         menu = new GameMenu(this, prefs);
@@ -722,7 +739,19 @@ public class Re2Activity extends SDLActivity {
         bootHandler.postDelayed(() -> nativeKey(0x1B, false), 150);
     }
 
+    private TextView cheatButton;
+
+    private void openCheats() {
+        if (menu == null || menu.isOpen() || padEditBar != null) return;
+        menuButton.setVisibility(View.GONE);
+        menu.open(GameMenu.Page.CHEAT);
+        snowView.setVisibility(View.VISIBLE);
+        updateSkipButton();
+    }
+
     void updateSkipButton() {
+        if (cheatButton != null)
+            cheatButton.setVisibility((menu == null || !menu.isOpen()) && padEditBar == null ? View.VISIBLE : View.GONE);
         if (skipButton == null) return;
         skipButton.setText("▶▶ " + skipPrefs.getInt(PREF_SKIP_SPEED, 4) + "×");
         skipButton.setBackground(Orion.pill(skipping ? 0xE6D32F2F : 0x80000000, 0x40FFFFFF, 12, this));
