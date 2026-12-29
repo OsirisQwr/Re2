@@ -3,6 +3,7 @@
     <string name="nav_games">Game</string>
     <string name="nav_downloads">Unduhan</string>
     <string name="nav_settings">Pengaturan</string>
+    <string name="view_carousel">Carousel</string>
     <string name="view_grid">Grid</string>
     <string name="view_list">Daftar</string>
     <string name="filter_all">Semua</string>

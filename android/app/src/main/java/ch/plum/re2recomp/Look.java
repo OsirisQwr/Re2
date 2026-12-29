@@ -17,6 +17,7 @@ final class Look {
     static final String PREF_ROTATION = "ui_rotation";    // 0 auto, 1 portrait, 2 landscape
     static final String PREF_SMALL = "ui_small_covers";
     static final String PREF_LIST = "ui_list_view";
+    static final String PREF_VIEW = "ui_library_view";  // 0 carousel, 1 grid, 2 list
     static final String PREF_FIXED = "ui_fixed_nav";
     static final String PREF_LANG = "ui_lang";            // "", en, de, id
 

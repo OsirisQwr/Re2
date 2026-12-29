@@ -60,7 +60,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The library: last played game on top, a cover grid or list, and the Downloads and Settings destinations. */
+/** The library: a swipeable cover carousel (or a cover grid or list under the last played game), and the Downloads and Settings destinations. */
 public class HomeActivity extends Activity {
     private static final String[] IDS = GameLibrary.GAMES;
     private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4", "Resident Evil Village" };
@@ -74,7 +74,9 @@ public class HomeActivity extends Activity {
             PICK_COVER = 15, PICK_LSFG = 16, EXPORT_SAVE = 17;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private static final int VIEW_CAROUSEL = 0, VIEW_GRID = 1, VIEW_LIST = 2;
     private final View[] cards = new View[IDS.length];
+    private CoverBackdrop backdrop;
     private FrameLayout root, overlay, player;
     private LinearLayout page;
     private WebView web;
@@ -219,7 +221,14 @@ public class HomeActivity extends Activity {
         page.setOrientation(rail ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
+        backdrop = null;
+        if (destination == NavBar.GAMES && libraryView() == VIEW_CAROUSEL) {
+            backdrop = new CoverBackdrop(this);
+            root.addView(backdrop, 0, new FrameLayout.LayoutParams(-1, -1));
+        }
+
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(backdrop != null);
         scroll.setTag("scroll");
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
@@ -339,14 +348,16 @@ public class HomeActivity extends Activity {
         int installed = 0;
         for (int i = 0; i < IDS.length; i++) if (ready(i)) installed++;
         LinearLayout head = header(content, getString(R.string.nav_games), getString(R.string.hub_my_games, installed));
-        boolean list = Look.prefs(this).getBoolean(Look.PREF_LIST, false);
-        head.addView(button(getString(list ? R.string.view_grid : R.string.view_list), false, () -> {
-            Look.prefs(this).edit().putBoolean(Look.PREF_LIST, !list).apply();
+        int view = libraryView();
+        int next = (view + 1) % 3;
+        int[] viewNames = { R.string.view_carousel, R.string.view_grid, R.string.view_list };
+        head.addView(button(getString(viewNames[next]), false, () -> {
+            Look.prefs(this).edit().putInt(Look.PREF_VIEW, next).apply();
             rebuild();
         }));
         head.addView(button("＋  " + getString(R.string.hub_add), true, this::showAddSheet), margin(-2, -2, 8, 0));
 
-        content.addView(hero(), margin(-1, -2, 0, 14));
+        if (view != VIEW_CAROUSEL) content.addView(hero(), margin(-1, -2, 0, 14));
 
         int sort = prefs().getInt(PREF_SORT, 0);
         LinearLayout chips = row();
@@ -364,7 +375,7 @@ public class HomeActivity extends Activity {
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
         chipScroll.addView(chips);
-        content.addView(chipScroll, margin(-1, -2, 0, 14));
+        content.addView(chipScroll, margin(-1, -2, 0, view == VIEW_CAROUSEL ? 4 : 14));
 
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < IDS.length; i++)
@@ -376,7 +387,11 @@ public class HomeActivity extends Activity {
             content.addView(text(getString(R.string.library_empty), 14, Orion.INK_SOFT, false), margin(-1, -2, 0, 24));
             return;
         }
-        if (list) {
+        if (view == VIEW_CAROUSEL) {
+            carousel(content, order);
+            return;
+        }
+        if (view == VIEW_LIST) {
             for (int i : order) content.addView(listItem(i), margin(-1, -2, 0, 10));
             return;
         }
@@ -396,6 +411,154 @@ public class HomeActivity extends Activity {
             if (n % columns != 0) p.leftMargin = dp(12);
             line.addView(gridItem(order.get(n), width), p);
         }
+    }
+
+    /** The view last chosen; players who had picked the list before this setting existed keep it. */
+    private int libraryView() {
+        SharedPreferences p = Look.prefs(this);
+        return p.getInt(Look.PREF_VIEW, p.getBoolean(Look.PREF_LIST, false) ? VIEW_LIST : VIEW_CAROUSEL);
+    }
+
+    /** Swipeable covers over a background made from the chosen one; its details and actions underneath. */
+    private void carousel(LinearLayout content, List<Integer> order) {
+        if (!order.contains(selected)) select(order.get(0));
+        Bitmap[] art = new Bitmap[IDS.length];
+        List<View> covers = new ArrayList<>();
+        for (int i : order) {
+            art[i] = trimBars(cover(i));
+            covers.add(carouselCover(i, art[i]));
+        }
+
+        boolean wide = landscape();
+        LinearLayout info = column();
+        TextView name = text("", wide ? 22 : 26, Orion.INK, true);
+        TextView status = text("", 12, Orion.INK_SOFT, false);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.setSingleLine(true);
+        name.setGravity(wide ? Gravity.START : Gravity.CENTER);
+        status.setGravity(wide ? Gravity.START : Gravity.CENTER);
+        info.addView(name, lp(-1, -2));
+        info.addView(status, margin(-1, -2, 0, 4));
+
+        TextView play = button("", true, this::playOrAdd);
+        LinearLayout actions = row();
+        actions.setGravity(Gravity.CENTER);
+        actions.addView(play);
+        actions.addView(button(getString(R.string.hero_details), false, () -> openGame(0)), margin(-2, -2, 8, 0));
+        actions.addView(Orion.round(this, "⋮", 40, () -> gameMenu(selected)), margin(dp(40), dp(40), 8, 0));
+
+        player = new FrameLayout(this);
+        player.setBackground(shape(0xFF000000, 0, 16));
+        player.setClipToOutline(true);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int trailerWidth = wide ? Math.min(dp(260), dm.widthPixels / 3) : Math.min(dp(420), dm.widthPixels - dp(40));
+        showTrailerSlot();
+
+        Runnable describe = () -> {
+            name.setText(TITLES[selected]);
+            status.setText(dlcLine(selected));
+            play.setText(getString(ready(selected) ? R.string.home_play : R.string.hub_add));
+        };
+        describe.run();
+        if (backdrop != null) backdrop.show(art[selected], TINT[selected], false);
+
+        CoverCarousel carousel = new CoverCarousel(this, covers, order.indexOf(selected), new CoverCarousel.Listener() {
+            @Override public void chosen(int at) {
+                int i = order.get(at);
+                select(i);
+                if (backdrop != null) backdrop.show(art[i], TINT[i], true);
+                // the old trailer stops at once; the new one waits until the swiping has settled
+                stopTrailer();
+                showTrailerSlot();
+                if (resumed) ui.postDelayed(startTrailer, 700);
+                // the title dips out quickly, then the new one rises into place
+                info.animate().cancel();
+                info.animate().alpha(0f).setDuration(70).withEndAction(() -> {
+                    describe.run();
+                    info.setTranslationY(dp(24));
+                    info.animate().alpha(1f).translationY(0f).setDuration(260).withEndAction(null).start();
+                }).start();
+            }
+            @Override public void open(int at) {
+                if (ready(order.get(at))) openGame(0); else showAddSheet();
+            }
+            @Override public void menu(int at) { gameMenu(order.get(at)); }
+        });
+        int bleed = content.getPaddingLeft();
+        if (wide) {
+            // the trailer stands to the right; a row clips the covers before they reach it
+            LinearLayout middle = new LinearLayout(this);
+            middle.setGravity(Gravity.CENTER_VERTICAL);
+            FrameLayout window = new FrameLayout(this);     // clips its children by default
+            window.addView(carousel, new FrameLayout.LayoutParams(-1, -1));
+            middle.addView(window, new LinearLayout.LayoutParams(0, -1, 1));
+            LinearLayout.LayoutParams pp = lp(trailerWidth, trailerWidth * 9 / 16);
+            pp.leftMargin = dp(12);
+            middle.addView(player, pp);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, 0, 1);
+            mp.leftMargin = -bleed;
+            content.addView(middle, mp);
+        } else {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, 0, 1);
+            cp.leftMargin = cp.rightMargin = -bleed;
+            content.addView(carousel, cp);
+        }
+
+        if (wide) {
+            LinearLayout foot = row();
+            foot.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+            foot.addView(actions, margin(-2, -2, 12, 0));
+            content.addView(foot, margin(-1, -2, 0, 4));
+        } else {
+            content.addView(info, margin(-1, -2, 0, 8));
+            content.addView(actions, margin(-1, -2, 0, 14));
+            LinearLayout.LayoutParams pp = lp(trailerWidth, trailerWidth * 9 / 16);
+            pp.gravity = Gravity.CENTER_HORIZONTAL;
+            pp.topMargin = dp(12);
+            content.addView(player, pp);
+        }
+        carousel.post(carousel::focusChosen);
+    }
+
+    /** Keeps its place when there is nothing to show, so that the covers do not change size while swiping. */
+    private void showTrailerSlot() {
+        if (player == null) return;
+        boolean off = prefs().getInt(PREF_NET, 1) == 0 && THUMBS[selected] != null;
+        player.setVisibility(off ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private View carouselCover(int i, Bitmap picture) {
+        FrameLayout f = art(i);
+        ((ImageView) f.getChildAt(0)).setImageBitmap(picture);
+        if (picture == null) {
+            TextView t = text(TITLES[i], 18, 0xFFFFFFFF, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(12), dp(12), dp(12), dp(12));
+            f.addView(t, new FrameLayout.LayoutParams(-1, -1));
+        }
+        if (!ready(i)) {
+            View shade = new View(this);
+            shade.setBackgroundColor(0x80000000);
+            f.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        }
+        f.setForeground(new android.graphics.drawable.StateListDrawable() {{
+            addState(new int[] { android.R.attr.state_focused }, shape(0, Orion.AMBER, 18));
+        }});
+        f.setContentDescription(TITLES[i]);
+        return f;
+    }
+
+    /** YouTube's 480x360 thumbnail carries black bars above and below the picture. */
+    private static Bitmap trimBars(Bitmap b) {
+        if (b == null || b.getWidth() != 480 || b.getHeight() != 360) return b;
+        // only when both strips really are black: a picture the player picked may have this size too
+        for (int x = 20; x < 480; x += 40)
+            for (int y : new int[] { 10, 350 }) {
+                int c = b.getPixel(x, y);
+                if (Math.max(Color.red(c), Math.max(Color.green(c), Color.blue(c))) > 24) return b;
+            }
+        return Bitmap.createBitmap(b, 0, 45, 480, 270);
     }
 
     private TextView chip(String label, boolean on, Runnable action) {
