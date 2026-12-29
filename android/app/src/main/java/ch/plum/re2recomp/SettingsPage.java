@@ -317,6 +317,8 @@ final class SettingsPage {
         g.addView(Orion.switchRow(a, a.getString(R.string.up_at_start), a.getString(R.string.up_at_start_desc),
                 p.getBoolean(Updater.PREF_AUTO, true),
                 on -> p.edit().putBoolean(Updater.PREF_AUTO, on).apply()).view);
+        g.addView(Orion.row(a, "Channel Telegram", "t.me/OsirisNative", "›", null,
+                () -> Updater.openTelegram(a)).view);
         add(a, into, g);
         add(a, into, label(a, R.string.up_source));
     }

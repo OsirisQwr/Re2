@@ -153,6 +153,16 @@ final class Updater {
         });
     }
 
+    static final String TELEGRAM = "https://t.me/OsirisNative";
+
+    static void openTelegram(Activity a) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(a, TELEGRAM, Toast.LENGTH_LONG).show();
+        }
+    }
+
     static String megabytes(long bytes) {
         return String.format(Locale.getDefault(), "%.0f MB", Math.max(1, bytes / 1048576.0));
     }

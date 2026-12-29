@@ -867,6 +867,8 @@ public class Launcher extends Activity {
                 null, null, null).view);
         tools.addView(Orion.row(this, getString(R.string.set_update), "Build " + BuildConfig.VERSION_CODE, null, null,
                 () -> Updater.check(this, true, status::setText)).view);
+        tools.addView(Orion.row(this, "Channel Telegram", "t.me/OsirisNative", null, null,
+                () -> Updater.openTelegram(this)).view);
         LinearLayout about = Orion.group(this, getString(R.string.hub_cat_info));
         about.addView(Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this))
                 ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK, false));
