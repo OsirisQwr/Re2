@@ -1120,3 +1120,24 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     }
     return 0;
 }
+
+/* Cheats (jit/src/cheats.rs). The AOT-only build has no JIT library, so it reports "unavailable". */
+JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetCheats(JNIEnv *env, jclass cls, jint flags)
+{
+    (void)env; (void)cls; (void)flags;
+#ifdef W64_LAZY_JIT
+    extern void w64_cheat_set(uint32_t flags);
+    w64_cheat_set((uint32_t)flags);
+#endif
+}
+
+JNIEXPORT jint JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeCheatStatus(JNIEnv *env, jclass cls, jint index)
+{
+    (void)env; (void)cls; (void)index;
+#ifdef W64_LAZY_JIT
+    extern int32_t w64_cheat_status(uint32_t index);
+    return w64_cheat_status((uint32_t)index);
+#else
+    return -1;
+#endif
+}
