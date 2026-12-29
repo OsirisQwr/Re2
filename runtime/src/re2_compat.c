@@ -1138,7 +1138,7 @@ static void mf_CreateByteStream_(CPU *c)
     uint64_t stream = A(0), out = A(1);
     if (!out) RET(0x80004003u);
     mf_obj_t *o = mf_new_obj(1, g_mf_vt_bs);
-#if defined(W64_GAME_RE4)
+#if defined(W64_RE_D3D12)
     if (stream) {
         o->istream = stream;
         w64_call(c, mf_cb_method(stream, 1), 1, stream);   /* AddRef */
@@ -1149,7 +1149,7 @@ static void mf_CreateByteStream_(CPU *c)
     wr64(out, (uint64_t)(uintptr_t)o);
     RET(0);
 }
-#if defined(W64_GAME_RE4)
+#if defined(W64_RE_D3D12)
 /* copy the movie out of the game's IStream into an unnamed file and open a decoder on it */
 static mfm_t *mf_open_movie(CPU *c, const mf_obj_t *bs, mfm_info_t *info)
 {
@@ -1196,7 +1196,7 @@ static void mf_CreateSourceReader_(CPU *c)
     mf_obj_t *bs = (mf_obj_t *)AP(0);
     mf_attr_kv_t *e = mf_find_kv((mf_obj_t *)AP(1), &MF_SOURCE_READER_ASYNC_CALLBACK_, 0);
     mf_obj_t *r = mf_new_obj(2, g_mf_vt_sr);
-#if defined(W64_GAME_RE4)
+#if defined(W64_RE_D3D12)
     r->media = mf_open_movie(c, bs, &r->info);
     if (!r->media) {                          /* no stand-in frames: tell the game it cannot be played */
         free(r);
@@ -1208,7 +1208,7 @@ static void mf_CreateSourceReader_(CPU *c)
 #else
     (void)bs;
 #endif
-#if defined(W64_GAME_RE4)
+#if defined(W64_RE_D3D12)
     if (e && e->kind == 4 && e->val) {
         r->async_cb = e->val;
         w64_call(c, mf_cb_method(r->async_cb, 1), 1, r->async_cb);   /* AddRef */

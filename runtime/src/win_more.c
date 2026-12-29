@@ -163,7 +163,7 @@ static void GetRestrictedErrorInfo_(CPU *c) { if (A(0)) wr64(A(0), 0); RET(1); }
 typedef struct { uint32_t len; uint32_t flags; const uint16_t *ptr; } w64_hstr_t;
 static void RoInitialize_(CPU *c) { RET(0); } /* S_OK */
 static void RoUninitialize_(CPU *c) { RETV(); }
-#ifdef W64_GAME_RE4
+#ifdef W64_RE_D3D12
 /* RE4 asks for the Windows GameBar statics at boot and reads through the result without a usable
  * fallback (null read right after RoGetActivationFactory). Hand it an inert factory: never visible,
  * never redirecting input, events never fire. Static object, so AddRef/Release are no-ops. */
@@ -210,7 +210,7 @@ static void RoNotReg_(CPU *c)
 {
     const w64_hstr_t *h = (const w64_hstr_t *)AP(0);    /* which WinRT class the game wants */
     char *name = h && h->ptr ? w16_to_utf8(h->ptr, (int)h->len) : NULL;
-#ifdef W64_GAME_RE4
+#ifdef W64_RE_D3D12
     if (name && A(2) && !strcmp(name, "Windows.Gaming.UI.GameBar")) {
         free(name);
         pthread_once(&g_gamebar_once, gamebar_init);

@@ -2,7 +2,15 @@
  * libre7main.so are the same code compiled with -DW64_GAME_RE3 / -DW64_GAME_RE7. */
 #pragma once
 
-#if defined(W64_GAME_RE4)
+#if defined(W64_GAME_RE8)
+/* Direct3D 12, same path as RE4 (W64_RE_D3D12, set in CMakeLists.txt). Not yet verified on a device. */
+#define GAME_EXE    "re8.exe"
+#define GAME_CONFIG "config.ini"
+#define GAME_TITLE  "Resident Evil Village"
+#define GAME_APPID  1196590
+/* Trauma Pack, other extras, Winters' Expansion. Keep in step with DLC_RE8 in GameContent.java. */
+#define GAME_DLC_IDS { 1456360u, 1456361u, 1456362u, 1456363u, 1731080u, 1731081u }
+#elif defined(W64_GAME_RE4)
 /* Test build only: Direct3D 12 is not wired up yet, so this is for collecting logs. */
 #define GAME_EXE    "re4.exe"
 #define GAME_CONFIG "local_config.ini"

@@ -191,4 +191,5 @@
     <string name="ext_keep_desc">Needs an extracted game folder (not ZIP/RAR)</string>
     <string name="ext_must_copy">Copy this one to internal storage instead</string>
     <string name="re4_note">RE4 is experimental: Direct3D 12 runs through vkd3d-proton, but the game may still crash.</string>
+    <string name="re8_note">RE8 Village is new and not yet verified on a device: DirectX 12 runs through vkd3d-proton and the game may crash.</string>
 </resources>

@@ -48,7 +48,7 @@ final class Gamepads {
         Look.prefs(c).edit().putInt(STYLE, v).apply();
         if (v != RE3) return;
         // RE 3 is also the look of the touch HUD in every game, so it replaces a game's earlier choice
-        for (String game : new String[] { "re2", "re3", "re7", "re4" }) {
+        for (String game : new String[] { "re2", "re3", "re7", "re4", "re8" }) {
             Look.prefs(c).edit().remove("pad_skin_" + game).apply();
             GamePrefs.of(c, game).edit().remove("pad_skin_" + game).apply();
         }

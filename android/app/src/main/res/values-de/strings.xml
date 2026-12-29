@@ -180,4 +180,5 @@
     <string name="hub_save_folder">Speicherordner</string>
     <string name="deadzone_left">Totzone linker Stick: %1$d%%</string>
     <string name="deadzone_right">Totzone rechter Stick: %1$d%%</string>
+    <string name="re8_note">RE8 Village ist neu und noch auf keinem Gerät geprüft: DirectX 12 läuft über vkd3d-proton, das Spiel kann abstürzen.</string>
 </resources>

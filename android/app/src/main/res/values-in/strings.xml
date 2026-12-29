@@ -68,4 +68,5 @@
     <string name="ext_keep_desc">Butuh folder game yang sudah diekstrak (bukan ZIP/RAR)</string>
     <string name="ext_must_copy">Yang ini harus disalin ke penyimpanan internal</string>
     <string name="re4_note">RE4 masih uji coba: DirectX 12 berjalan lewat vkd3d-proton, tapi game masih bisa force close.</string>
+    <string name="re8_note">RE8 Village baru ditambahkan dan belum diuji di perangkat: DirectX 12 berjalan lewat vkd3d-proton, game bisa saja force close.</string>
 </resources>

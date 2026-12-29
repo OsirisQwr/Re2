@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (Resident Evil Village)
+
+Not yet built or verified on a device.
+
+- RE8 (`re8.exe`, app 1196590) added as `libre8main.so` in its own process, on the RE4 Direct3D 12 path.
+- Launcher, import, DLC, mod manager (`natives/stm`), vkd3d download and graphics presets know RE8.
+
 ## Unreleased (RE3 touch buttons, driver switching, mod import)
 
 Not yet verified on a device.

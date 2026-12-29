@@ -789,7 +789,7 @@ int w64_load(const char *gamedir)
         uint32_t len = 0x58, init = 1;
         memcpy(ldr, &len, 4); memcpy(ldr + 4, &init, 4);
         for (int k = 0; k < 3; k++) { q = (uint64_t)(uintptr_t)(ldr + 0x10 + 16 * k); memcpy(ldr + 0x10 + 16 * k, &q, 8); memcpy(ldr + 0x18 + 16 * k, &q, 8); }
-#ifdef W64_GAME_RE4
+#ifdef W64_RE_D3D12
         /* RE4 walks the loader list from a TLS callback when a thread starts (after "Accept" on the
          * terms screen) and reads the PE headers at the first entry's DllBase. With empty lists that
          * read was at address 0x3c. Link one LDR_DATA_TABLE_ENTRY for the game's own image. */

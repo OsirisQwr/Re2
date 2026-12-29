@@ -63,9 +63,9 @@ import java.util.List;
 /** The library: last played game on top, a cover grid or list, and the Downloads and Settings destinations. */
 public class HomeActivity extends Activity {
     private static final String[] IDS = GameLibrary.GAMES;
-    private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4" };
-    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", null };
-    private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E, 0xFF5A4A2A };
+    private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4", "Resident Evil Village" };
+    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", null, null };
+    private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E, 0xFF5A4A2A, 0xFF33424F };
     private static final String PREF_NET = "trailer_net";   // 0 off, 1 Wi-Fi only, 2 Wi-Fi and mobile data
     private static final String PREF_SOUND = "trailer_sound";
     private static final String PREF_SORT = "library_sort"; // 0 default, 1 name, 2 last played
@@ -413,8 +413,8 @@ public class HomeActivity extends Activity {
         StringBuilder s = new StringBuilder(getString(ok ? R.string.home_ready : R.string.home_missing));
         List<Integer> dlc = GameContent.installedDlc(dirFor(id));
         s.append("  •  DLC ").append(dlc.size());
-        // RE4's id list includes packs most installs never have, so a total would read as "missing"
-        if (!id.equals("re4")) s.append('/').append(GameLibrary.dlcNames(id).size());
+        // RE4's and RE8's id lists include packs most installs never have, so a total would read as "missing"
+        if (!GameLibrary.d3d12(id)) s.append('/').append(GameLibrary.dlcNames(id).size());
         return s.toString();
     }
 
@@ -546,7 +546,7 @@ public class HomeActivity extends Activity {
         d.addView(Orion.row(this, getString(R.string.downloads_driver), getString(R.string.downloads_driver_desc), "›", null,
                 () -> DriverDownloader.show(this, drv -> GamePrefs.of(this, IDS[selected]).edit()
                         .putString(VulkanDriverManager.PREF_DRIVER_MODE, "custom:" + drv.id).apply())).view);
-        d.addView(Orion.row(this, "Unduh vkd3d-proton (RE4)", "Build Android dari HansKristian-Work/vkd3d-proton", "›", null,
+        d.addView(Orion.row(this, "Unduh vkd3d-proton (RE4/RE8)", "Build Android dari HansKristian-Work/vkd3d-proton", "›", null,
                 () -> RuntimeDownloader.show(this)).view);
         content.addView(d, margin(-1, -2, 0, 12));
         String report = prefs().getString(PREF_REPORT, "");
@@ -913,6 +913,8 @@ public class HomeActivity extends Activity {
             p.addView(text(getString(R.string.ext_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         if (found.stream().anyMatch(f -> f.pack.game.equals("re4")))
             p.addView(text(getString(R.string.re4_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
+        if (found.stream().anyMatch(f -> f.pack.game.equals("re8")))
+            p.addView(text(getString(R.string.re8_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         List<CheckBox> boxes = new ArrayList<>();
         List<String> ticked = new ArrayList<>();    // one copy of each game
         for (Found f : found) {
@@ -1009,6 +1011,8 @@ public class HomeActivity extends Activity {
         if (!downloads) p.addView(text(getString(R.string.hub_no_download), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         if (found.stream().anyMatch(f -> f.pack.game.equals("re4")))
             p.addView(text(getString(R.string.re4_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
+        if (found.stream().anyMatch(f -> f.pack.game.equals("re8")))
+            p.addView(text(getString(R.string.re8_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         if (found.stream().anyMatch(f -> f.download))
             p.addView(text(getString(R.string.hub_delete_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         List<Found> picks = new ArrayList<>();
@@ -1287,6 +1291,7 @@ public class HomeActivity extends Activity {
         resumed = true;
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
         for (java.io.File base : Launcher.allImportDirs(this)) new java.io.File(base, "re4").mkdirs();
+        for (java.io.File base : Launcher.allImportDirs(this)) new java.io.File(base, "re8").mkdirs();
         if (overlay == null) rebuild();
         if (waitingForAccess && canRead()) accessGranted();
     }

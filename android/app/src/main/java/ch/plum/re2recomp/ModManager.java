@@ -368,9 +368,10 @@ final class ModManager {
         private final long[] bytes;
         private int unsupported;
         private ModCore.Meta topMeta;
-        // true = natives/stm (RE3 and RE4)
+        // true = natives/stm (RE3, RE4 and RE8)
         private final boolean re3 = GameContent.childCI(gameDir, "re3.exe") != null
-                || GameContent.childCI(gameDir, "re4.exe") != null;
+                || GameContent.childCI(gameDir, "re4.exe") != null
+                || GameContent.childCI(gameDir, "re8.exe") != null;
 
         Staging(List<String> names) throws IOException {
             roots = ModCore.roots(names, re3);

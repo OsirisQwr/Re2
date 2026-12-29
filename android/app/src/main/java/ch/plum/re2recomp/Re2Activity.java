@@ -173,7 +173,7 @@ public class Re2Activity extends SDLActivity {
     private GyroAim gyro;
 
     private String gameId() {
-        return this instanceof Re4Activity ? "re4" : this instanceof Re7Activity ? "re7" : this instanceof Re3Activity ? "re3" : "re2";
+        return this instanceof Re8Activity ? "re8" : this instanceof Re4Activity ? "re4" : this instanceof Re7Activity ? "re7" : this instanceof Re3Activity ? "re3" : "re2";
     }
 
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
@@ -241,7 +241,7 @@ public class Re2Activity extends SDLActivity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             bootTitleView = new TextView(this);
-            String bootNumber = this instanceof Re4Activity ? "4" : this instanceof Re7Activity ? "7" : this instanceof Re3Activity ? "3" : "2";
+            String bootNumber = this instanceof Re8Activity ? "8" : this instanceof Re4Activity ? "4" : this instanceof Re7Activity ? "7" : this instanceof Re3Activity ? "3" : "2";
             bootTitleView.setText(getString(R.string.boot_jit_title).replace("Evil 2", "Evil " + bootNumber));
             bootTitleView.setTextColor(Color.WHITE);
             bootTitleView.setTextSize(14f);
@@ -306,7 +306,7 @@ public class Re2Activity extends SDLActivity {
         lp.preferredRefreshRate = refreshFor(fpsCap);
         getWindow().setAttributes(lp);
 
-        if ("re4".equals(gameId())) {
+        if (GameLibrary.d3d12(gameId())) {
             String vkd3d = RuntimePacks.stageVkd3d(this, GameSlots.user(this, gameId()));
             if (vkd3d != null) {
                 nativeSetenv("W64_VKD3D_DIR", vkd3d);
@@ -332,7 +332,7 @@ public class Re2Activity extends SDLActivity {
         String vkVer = Launcher.perGame(prefs, Launcher.PREF_VK_VER, gameId());
         if (!vkVer.isEmpty()) nativeSetenv("MESA_VK_VERSION_OVERRIDE", vkVer);   // Mesa/Turnip drivers only
         String level = Launcher.perGame(prefs, Launcher.PREF_FL, gameId());
-        if ("re4".equals(gameId()) && !level.isEmpty()) nativeSetenv("VKD3D_FEATURE_LEVEL", level);
+        if (GameLibrary.d3d12(gameId()) && !level.isEmpty()) nativeSetenv("VKD3D_FEATURE_LEVEL", level);
 
         /* Per-game overrides, set last so they win over the choices above. */
         int vram = prefs.getInt(Launcher.PREF_VRAM, 0);

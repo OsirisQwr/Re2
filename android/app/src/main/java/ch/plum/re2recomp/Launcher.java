@@ -45,9 +45,9 @@ public class Launcher extends Activity {
     static final String PREF_ENV = "env_vars";     // NAME=VALUE, one per line
     static final String PREF_CPU_PRESET = "cpu_preset", PREF_VK_VER = "vk_version", PREF_FL = "vkd3d_fl";
 
-    /** Stored per game. Only RE4 starts with Vulkan 1.3 and feature level 12_1. */
+    /** Stored per game. Only RE4 and RE8 start with Vulkan 1.3 and feature level 12_1. */
     static String perGame(SharedPreferences p, String key, String game) {
-        String def = !"re4".equals(game) ? "" : PREF_VK_VER.equals(key) ? "1.3" : PREF_FL.equals(key) ? "12_1" : "";
+        String def = !GameLibrary.d3d12(game) ? "" : PREF_VK_VER.equals(key) ? "1.3" : PREF_FL.equals(key) ? "12_1" : "";
         return p.getString(key + "_" + game, def);
     }
     static final String PREF_GYRO = "gyro_aim";    // boolean
@@ -104,9 +104,10 @@ public class Launcher extends Activity {
     }
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
-    private static final String[] GAMES = { "re2", "re3", "re7", "re4" };
+    private static final String[] GAMES = { "re2", "re3", "re7", "re4", "re8" };
 
     private static Class<?> activityFor(String game) {
+        if (game.equals("re8")) return Re8Activity.class;
         if (game.equals("re4")) return Re4Activity.class;
         if (game.equals("re7")) return Re7Activity.class;
         return game.equals("re3") ? Re3Activity.class : Re2Activity.class;
@@ -279,17 +280,19 @@ public class Launcher extends Activity {
         for (String k : new String[] { PREF_CPU_PRESET, PREF_VK_VER, PREF_FL, "interlaced", "frame_queue", "shader_threads" })
             e.remove(k + "_" + game);
         if (recommended) {
-            boolean low = isLowRamDevice(), heavy = "re4".equals(game);
+            boolean low = isLowRamDevice(), heavy = GameLibrary.d3d12(game);
             e.putString(PREF_PRESET, low ? "low" : "balanced")
-                    .putString(PREF_RES, "720")
+                    .putString(PREF_RES, low && "re8".equals(game) ? "540" : "720")
+                    // RE8 is steadier at 30 as well
                     // RE4 (Direct3D 12) has no frame limiter here; RE7 is steadier at 30
-                    .putInt(PREF_FPS, low || "re7".equals(game) ? 30 : 60)
+                    .putInt(PREF_FPS, low || "re7".equals(game) || "re8".equals(game) ? 30 : 60)
                     .putBoolean(PREF_PERF, false);   // performance mode forces low graphics and runs hot
             if (heavy) e.putString(PREF_CPU_PRESET + "_" + game, "intermediate");
         }
         e.commit();
         // write the game's graphics file again, even when it was changed inside the game
         new File(userDir(this), ".cfg_re4_v2").delete();
+        new File(userDir(this), ".cfg_re8_v2").delete();
         new File(userDir(this), ".cfg_re2_v8").delete();
         android.widget.Toast.makeText(this, recommended ? "Setingan rekomendasi diterapkan" : "Kembali ke setingan default",
                 android.widget.Toast.LENGTH_SHORT).show();
@@ -772,7 +775,7 @@ public class Launcher extends Activity {
                 new String[] { "Otomatis", "Stability", "Compatibility", "Intermediate", "Performance" });
         choiceRow(gfx, "Versi Vulkan", PREF_VK_VER,
                 new String[] { "", "1.1", "1.2", "1.3" }, new String[] { "Otomatis", "1.1", "1.2", "1.3" });
-        if ("re4".equals(selected(this)))
+        if (GameLibrary.d3d12(selected(this)))
             choiceRow(gfx, "VKD3D feature level", PREF_FL,
                     new String[] { "", "11_0", "11_1", "12_0", "12_1" },
                     new String[] { "Otomatis", "11.0", "11.1", "12.0", "12.1" });
@@ -800,7 +803,7 @@ public class Launcher extends Activity {
             updateSettingButtons();
         }));
         dl.setText(R.string.downloads_driver);
-        settingRow(vk, () -> RuntimeDownloader.show(this)).setText("Unduh vkd3d-proton (RE4)");
+        settingRow(vk, () -> RuntimeDownloader.show(this)).setText("Unduh vkd3d-proton (RE4/RE8)");
         removeDrvBtn = settingRow(vk, () -> {
             SharedPreferences p = gp();
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
@@ -895,7 +898,9 @@ public class Launcher extends Activity {
         page.addView(card, Orion.stack(this, 12));
 
         LinearLayout quick = Orion.group(this, "Setingan cepat");
-        TextView hint = Orion.text(this, "re4".equals(id)
+        TextView hint = Orion.text(this, "re8".equals(id)
+                ? "Rekomendasi RE8: 720p (540p untuk RAM kecil), 30 FPS, CPU Intermediate, mode performa mati. Jika crash, ubah Preset CPU ke Compatibility."
+                : "re4".equals(id)
                 ? "Rekomendasi RE4: 720p, Seimbang, CPU Intermediate, mode performa mati. Jika crash, ubah Preset CPU ke Compatibility."
                 : "Rekomendasi: 720p, mode performa mati, grafik dan FPS disesuaikan dengan game dan RAM.",
                 12, Orion.INK_SOFT, false);
@@ -1198,7 +1203,7 @@ public class Launcher extends Activity {
             Look.prefs(this).edit().putString("driver_" + game, driver).apply();
             return new int[0];
         }
-        String process = getPackageName() + (game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"
+        String process = getPackageName() + (game.equals("re8") ? ":game8" : game.equals("re4") ? ":game4" : game.equals("re7") ? ":game7"
                 : game.equals("re3") ? ":game3" : ":game");
         android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
         java.util.List<android.app.ActivityManager.RunningAppProcessInfo> running = am.getRunningAppProcesses();
@@ -1221,7 +1226,7 @@ public class Launcher extends Activity {
 
     private String packLabel(String kind) {
         int n = RuntimePacks.count(GameSlots.user(this, selected(this)), kind);
-        return "Import " + kind + " (.zip/.tar.gz/.tar.zst) - " + (n == 0 ? "bawaan" : n + " file tersimpan, " + (kind.equals("vkd3d") ? "dipakai RE4" : "belum dipakai engine") + "; tahan untuk hapus");
+        return "Import " + kind + " (.zip/.tar.gz/.tar.zst) - " + (n == 0 ? "bawaan" : n + " file tersimpan, " + (kind.equals("vkd3d") ? "dipakai RE4/RE8" : "belum dipakai engine") + "; tahan untuk hapus");
     }
 
     private void pickPack(String kind) {

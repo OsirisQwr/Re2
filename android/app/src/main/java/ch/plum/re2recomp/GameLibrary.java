@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 final class GameLibrary {
     private GameLibrary() { }
 
-    static final String[] GAMES = { "re2", "re3", "re7", "re4" };    // same order as HomeActivity.TITLES
+    static final String[] GAMES = { "re2", "re3", "re7", "re4", "re8" };    // same order as HomeActivity.TITLES
 
     interface Opener { InputStream open() throws IOException; }
     interface Channel { FileChannel open() throws IOException; }
@@ -63,7 +63,11 @@ final class GameLibrary {
         }
     }
 
+    /** Games drawn with Direct3D 12 through vkd3d-proton. */
+    static boolean d3d12(String game) { return "re4".equals(game) || "re8".equals(game); }
+
     static Map<Integer, String> dlcNames(String game) {
+        if (game.equals("re8")) return GameContent.DLC_RE8;
         if (game.equals("re4")) return GameContent.DLC_RE4;
         return game.equals("re7") ? GameContent.DLC_RE7 : game.equals("re3") ? GameContent.DLC_RE3 : GameContent.DLC;
     }
@@ -114,7 +118,7 @@ final class GameLibrary {
             if (root != null) {
                 String game = roots.get(root), rel = s.path.substring(root.length());
                 // the other games keep their own subfolders inside RE2's
-                if (rel.startsWith("re3/") || rel.startsWith("re4/") || rel.startsWith("re7/")) continue;
+                if (rel.startsWith("re3/") || rel.startsWith("re4/") || rel.startsWith("re7/") || rel.startsWith("re8/")) continue;
                 String where = root;
                 Pack p = games.computeIfAbsent(root, r -> new Pack(game,
                         where.isEmpty() ? label : label + "/" + where.substring(0, where.length() - 1), true));

@@ -41,7 +41,7 @@ final class RuntimeDownloader {
                         toast(a, "Belum ada paket. Jalankan workflow \"Build runtime packs\" di GitHub dulu.");
                         return;
                     }
-                    new AlertDialog.Builder(a).setTitle("vkd3d-proton untuk RE4")
+                    new AlertDialog.Builder(a).setTitle("vkd3d-proton untuk RE4/RE8")
                             .setItems(names.toArray(new String[0]), (d, w) -> install(a, names.get(w), urls.get(w)))
                             .setNegativeButton("Batal", null).show();
                 });
@@ -53,14 +53,16 @@ final class RuntimeDownloader {
 
     private static void install(Activity a, String name, String url) {
         toast(a, "Mengunduh " + name);
-        File user = GameSlots.user(a, "re4");
+        File[] users = { GameSlots.user(a, "re4"), GameSlots.user(a, "re8") };
         new Thread(() -> {
             File tmp = new File(a.getCacheDir(), new File(name).getName());
             String msg;
             try {
                 try (OutputStream out = new FileOutputStream(tmp)) { copy(url, out); }
-                try (InputStream in = new FileInputStream(tmp)) { RuntimePacks.install(in, user, "vkd3d"); }
-                msg = "Terpasang untuk RE4: " + name;
+                for (File user : users) {
+                    try (InputStream in = new FileInputStream(tmp)) { RuntimePacks.install(in, user, "vkd3d"); }
+                }
+                msg = "Terpasang untuk RE4/RE8: " + name;
             } catch (Exception e) {
                 msg = "Gagal: " + e.getMessage();
             } finally {

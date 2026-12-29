@@ -67,8 +67,17 @@ final class GameContent {
                 2197320, 2197321, 2197322, 2197323, 2197324, 2197325, 2197326 }) DLC_RE4.put(id, "DLC " + id);
     }
 
+    /** Steam AppID -> title of the RE8 DLC. Keep in step with GAME_DLC_IDS in runtime/include/game_id.h. */
+    static final Map<Integer, String> DLC_RE8 = new LinkedHashMap<>();
+    static {
+        DLC_RE8.put(1456360, "Trauma Pack");
+        DLC_RE8.put(1731080, "Winters' Expansion");
+        for (int id : new int[] { 1456361, 1456362, 1456363, 1731081 }) DLC_RE8.put(id, "DLC " + id);
+    }
+
     /** The DLC table of the game in this folder, told apart by its exe. */
     static Map<Integer, String> dlc(File game) {
+        if (childCI(game, "re8.exe") != null) return DLC_RE8;
         if (childCI(game, "re4.exe") != null) return DLC_RE4;
         if (childCI(game, "re7.exe") != null) return DLC_RE7;
         return childCI(game, "re3.exe") != null ? DLC_RE3 : DLC;
