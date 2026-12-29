@@ -207,16 +207,28 @@ public class HomeActivity extends Activity {
         if (resumed) ui.postDelayed(startTrailer, 500);
     }
 
-    private boolean landscape() {
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        return dm.widthPixels > dm.heightPixels;
+    /** The window as it really is now; the screen's metrics only until it has been laid out. */
+    private int windowWidth() {
+        int w = getWindow().getDecorView().getWidth();
+        return w > 0 ? w : getResources().getDisplayMetrics().widthPixels;
     }
+
+    private int windowHeight() {
+        int h = getWindow().getDecorView().getHeight();
+        return h > 0 ? h : getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private boolean landscape() { return windowWidth() > windowHeight(); }
 
     private void build() {
         root = new FrameLayout(this);
         root.setBackground(Orion.aurora(this));
         boolean fixed = Look.prefs(this).getBoolean(Look.PREF_FIXED, false);
         boolean rail = landscape();
+        final FrameLayout made = root;
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if ((r - l > b - t) != rail) ui.post(() -> { if (root == made && overlay == null) rebuild(); });
+        });
         page = new LinearLayout(this);
         page.setOrientation(rail ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -347,8 +359,10 @@ public class HomeActivity extends Activity {
     private void games(LinearLayout content) {
         int installed = 0;
         for (int i = 0; i < IDS.length; i++) if (ready(i)) installed++;
-        LinearLayout head = header(content, getString(R.string.nav_games), getString(R.string.hub_my_games, installed));
         int view = libraryView();
+        boolean compact = view == VIEW_CAROUSEL && landscape();      // every line of height counts there
+        LinearLayout head = header(content, getString(R.string.nav_games),
+                compact ? null : getString(R.string.hub_my_games, installed));
         int next = (view + 1) % 3;
         int[] viewNames = { R.string.view_carousel, R.string.view_grid, R.string.view_list };
         head.addView(button(getString(viewNames[next]), false, () -> {
@@ -375,7 +389,12 @@ public class HomeActivity extends Activity {
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
         chipScroll.addView(chips);
-        content.addView(chipScroll, margin(-1, -2, 0, view == VIEW_CAROUSEL ? 4 : 14));
+        if (compact) {
+            head.getChildAt(0).setLayoutParams(lp(-2, -2));
+            LinearLayout.LayoutParams between = new LinearLayout.LayoutParams(0, -2, 1);
+            between.leftMargin = between.rightMargin = dp(16);
+            head.addView(chipScroll, 1, between);
+        } else content.addView(chipScroll, margin(-1, -2, 0, view == VIEW_CAROUSEL ? 4 : 14));
 
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < IDS.length; i++)
@@ -396,8 +415,7 @@ public class HomeActivity extends Activity {
             return;
         }
         boolean small = Look.prefs(this).getBoolean(Look.PREF_SMALL, false);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int room = dm.widthPixels - dp(40) - (landscape() ? dp(110) : 0);
+        int room = windowWidth() - dp(40) - (landscape() ? dp(110) : 0);
         int columns = Math.max(2, room / dp(small ? 120 : 160));
         int width = (room - dp(12) * (columns - 1)) / columns;
         LinearLayout line = null;
@@ -451,8 +469,10 @@ public class HomeActivity extends Activity {
         player = new FrameLayout(this);
         player.setBackground(shape(0xFF000000, 0, 16));
         player.setClipToOutline(true);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int trailerWidth = wide ? Math.min(dp(260), dm.widthPixels / 3) : Math.min(dp(420), dm.widthPixels - dp(40));
+        // landscape: what the height leaves after the title line, the game's name and the buttons
+        int trailerWidth = wide
+                ? Math.max(dp(260), Math.min(Math.min(dp(420), windowWidth() * 2 / 5), (windowHeight() - dp(200)) * 16 / 9))
+                : Math.min(dp(420), windowWidth() - dp(40));
         showTrailerSlot();
 
         Runnable describe = () -> {
@@ -486,16 +506,22 @@ public class HomeActivity extends Activity {
             @Override public void menu(int at) { gameMenu(order.get(at)); }
         });
         int bleed = content.getPaddingLeft();
+        LinearLayout.LayoutParams pp = lp(trailerWidth, trailerWidth * 9 / 16);
         if (wide) {
-            // the trailer stands to the right; a row clips the covers before they reach it
+            // covers on the left; trailer, name and buttons in a column beside them
             LinearLayout middle = new LinearLayout(this);
-            middle.setGravity(Gravity.CENTER_VERTICAL);
-            FrameLayout window = new FrameLayout(this);     // clips its children by default
+            FrameLayout window = new FrameLayout(this);     // clips the covers before they reach the column
             window.addView(carousel, new FrameLayout.LayoutParams(-1, -1));
             middle.addView(window, new LinearLayout.LayoutParams(0, -1, 1));
-            LinearLayout.LayoutParams pp = lp(trailerWidth, trailerWidth * 9 / 16);
-            pp.leftMargin = dp(12);
-            middle.addView(player, pp);
+            LinearLayout side = column();
+            side.setGravity(Gravity.CENTER_VERTICAL);
+            side.addView(player, pp);
+            side.addView(info, margin(trailerWidth, -2, 0, 10));
+            actions.setGravity(Gravity.START);
+            side.addView(actions, margin(trailerWidth, -2, 0, 10));
+            LinearLayout.LayoutParams sp = lp(trailerWidth, -1);
+            sp.leftMargin = dp(16);
+            middle.addView(side, sp);
             LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, 0, 1);
             mp.leftMargin = -bleed;
             content.addView(middle, mp);
@@ -503,17 +529,8 @@ public class HomeActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, 0, 1);
             cp.leftMargin = cp.rightMargin = -bleed;
             content.addView(carousel, cp);
-        }
-
-        if (wide) {
-            LinearLayout foot = row();
-            foot.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-            foot.addView(actions, margin(-2, -2, 12, 0));
-            content.addView(foot, margin(-1, -2, 0, 4));
-        } else {
             content.addView(info, margin(-1, -2, 0, 8));
             content.addView(actions, margin(-1, -2, 0, 14));
-            LinearLayout.LayoutParams pp = lp(trailerWidth, trailerWidth * 9 / 16);
             pp.gravity = Gravity.CENTER_HORIZONTAL;
             pp.topMargin = dp(12);
             content.addView(player, pp);
@@ -619,8 +636,7 @@ public class HomeActivity extends Activity {
         player = new FrameLayout(this);
         player.setBackground(shape(0xFF000000, 0, 16));
         player.setClipToOutline(true);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int width = wide ? Math.min(dp(260), dm.widthPixels / 3) : dm.widthPixels - dp(64);
+        int width = wide ? Math.min(dp(260), windowWidth() / 3) : windowWidth() - dp(64);
         card.addView(player, margin(width, width * 9 / 16, wide ? 12 : 0, wide ? 0 : 12));
         if (prefs().getInt(PREF_NET, 1) == 0 && THUMBS[selected] != null) player.setVisibility(View.GONE);
         play.post(play::requestFocus);

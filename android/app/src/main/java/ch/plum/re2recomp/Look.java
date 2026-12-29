@@ -53,7 +53,9 @@ final class Look {
     static Context wrap(Context base) {
         String lang = prefs(base).getString(PREF_LANG, "");
         if (lang == null || lang.isEmpty()) return base;
-        Configuration cfg = new Configuration(base.getResources().getConfiguration());
+        // only the language: a copy of the whole configuration would also freeze orientation and screen size
+        Configuration cfg = new Configuration();
+        cfg.fontScale = 0;          // 0 means not overridden
         cfg.setLocale(Locale.forLanguageTag(lang));
         return base.createConfigurationContext(cfg);
     }
