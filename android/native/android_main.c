@@ -772,9 +772,9 @@ static void seed_re8_config(const char *userdir, int sw, int sh, const char *pre
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_re8_v3", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_re8_v4", userdir);
     if (!res || !*res) res = "720";
-    const char *rate = !strcmp(res, "540") ? "0.5" : !strcmp(res, "720") ? "0.67" : !strcmp(res, "900") ? "0.83" : "1.0";
+    const char *rate = !strcmp(res, "540") || !strcmp(res, "720") ? "0.5" : !strcmp(res, "900") ? "0.67" : "0.83";
     int low = !strcmp(preset, "low"), high = !strcmp(preset, "high");
 #define PICK(l, b, h) (low ? (l) : high ? (h) : (b))
     snprintf(want, sizeof want, "%s:%s:%dx%d", preset, res, sw, sh);
@@ -1052,6 +1052,9 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
 #if defined(W64_GAME_RE8)
+    /* phones share one RAM: a larger "VRAM" budget left this game under 1 GB free */
+    const char *vram = getenv("HP_VRAM_GB");
+    if (!vram || atoi(vram) <= 0 || atoi(vram) > 4) setenv("HP_VRAM_GB", "4", 1);
     seed_re8_config(w64_userdir, g_sw, g_sh, preset, getenv("W64_RES_MODE"));
     (void)seed_re2_config;
 #elif defined(W64_GAME_RE4)
