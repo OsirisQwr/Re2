@@ -9,7 +9,7 @@ android {
     ndkVersion = "27.3.13750724"
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "ch.plum.re2recomp"
+        applicationId = "com.recomp.native"
         minSdk = 29
         targetSdk = 35
         versionCode = System.getenv("RE2_VERSION_CODE")?.toInt() ?: 25

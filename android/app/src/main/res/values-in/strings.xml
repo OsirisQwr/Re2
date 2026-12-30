@@ -12,7 +12,7 @@
     <string name="hub_not_added">Belum ada</string>
     <string name="hub_my_games">Game Saya (%1$d)</string>
     <string name="hub_hint">D-pad: geser   A: pilih   B: kembali   X: pengaturan   Y: tambah game   LB/RB: ganti game</string>
-    <string name="hub_scan_desc">Download dulu, lalu Android/data/ch.plum.re2recomp/files/game</string>
+    <string name="hub_scan_desc">Download dulu, lalu Android/data/com.recomp.native/files/game</string>
     <string name="hub_folder">Pilih folder manual</string>
     <string name="hub_folder_desc">Folder game atau DLC</string>
     <string name="hub_pack">Pilih data pack (ZIP / RAR)</string>

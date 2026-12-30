@@ -1153,7 +1153,7 @@ public class HomeActivity extends Activity {
         Found(GameLibrary.Pack pack, boolean own) { this.pack = pack; this.own = own; }
     }
 
-    /** First Download, then the app's own game folders (Android/data/ch.plum.re2recomp/files/game). */
+    /** First Download, then the app's own game folders (Android/data/com.recomp.native/files/game). */
     private void scan() {
         LinearLayout p = sheet(getString(R.string.hub_scanning));
         TextView stage = text("", 13, Orion.INK_SOFT, false);

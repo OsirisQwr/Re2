@@ -1029,7 +1029,7 @@ public class Launcher extends Activity {
                 targetKind,
                 GameImporter.freeBytes(target) / 1e9,
                 target.getAbsolutePath(),
-                obb != null ? obb.getAbsolutePath() : "Android/obb/ch.plum.re2recomp",
+                obb != null ? obb.getAbsolutePath() : "Android/obb/com.recomp.native",
                 saveDir(this).getAbsolutePath(),
                 userDir(this).getAbsolutePath()));
 

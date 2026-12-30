@@ -53,7 +53,7 @@
             android:screenOrientation="fullUser" />
         <activity
             android:name=".Re2Activity"
-            android:taskAffinity="ch.plum.re2recomp.game"
+            android:taskAffinity="com.recomp.native.game"
             android:process=":game"
             android:exported="false"
             android:launchMode="singleTask"
@@ -63,7 +63,7 @@
             android:preferMinimalPostProcessing="true" />
         <activity
             android:name=".Re3Activity"
-            android:taskAffinity="ch.plum.re2recomp.game3"
+            android:taskAffinity="com.recomp.native.game3"
             android:process=":game3"
             android:exported="false"
             android:launchMode="singleTask"
@@ -73,7 +73,7 @@
             android:preferMinimalPostProcessing="true" />
         <activity
             android:name=".Re7Activity"
-            android:taskAffinity="ch.plum.re2recomp.game7"
+            android:taskAffinity="com.recomp.native.game7"
             android:process=":game7"
             android:exported="false"
             android:launchMode="singleTask"
@@ -83,7 +83,7 @@
             android:preferMinimalPostProcessing="true" />
         <activity
             android:name=".Re4Activity"
-            android:taskAffinity="ch.plum.re2recomp.game4"
+            android:taskAffinity="com.recomp.native.game4"
             android:process=":game4"
             android:exported="false"
             android:launchMode="singleTask"
@@ -93,7 +93,7 @@
             android:preferMinimalPostProcessing="true" />
         <activity
             android:name=".Re8Activity"
-            android:taskAffinity="ch.plum.re2recomp.game8"
+            android:taskAffinity="com.recomp.native.game8"
             android:process=":game8"
             android:exported="false"
             android:launchMode="singleTask"

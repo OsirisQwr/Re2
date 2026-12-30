@@ -140,7 +140,7 @@
     <string name="hub_not_added">Nicht vorhanden</string>
     <string name="hub_my_games">Meine Spiele (%1$d)</string>
     <string name="hub_hint">Steuerkreuz: bewegen   A: wählen   B: zurück   X: Einstellungen   Y: Spiel hinzufügen   LB/RB: Spiel wechseln</string>
-    <string name="hub_scan_desc">Zuerst Download, dann Android/data/ch.plum.re2recomp/files/game</string>
+    <string name="hub_scan_desc">Zuerst Download, dann Android/data/com.recomp.native/files/game</string>
     <string name="hub_folder">Ordner manuell wählen</string>
     <string name="hub_folder_desc">Ein Spiel- oder DLC-Ordner</string>
     <string name="hub_pack">Datenpaket wählen (ZIP / RAR)</string>
