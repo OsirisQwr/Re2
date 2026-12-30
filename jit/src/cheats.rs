@@ -5,19 +5,22 @@ use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
 pub const GOD_MODE: u32 = 1;
 pub const INFINITE_AMMO: u32 = 2;
+pub const ONE_HIT_KILL: u32 = 4;
+pub const FILL_999: u32 = 8;
 
 const TDB_RVA: u64 = 0x4C1_6ED0;
 const METHODS: u64 = 0x67_1440;
 const NUM_METHODS: u32 = 378_302;
 /// (cheat bit, TDB method index). Each takes one int argument, which arrives in R8.
-const HOOKS: [(u32, u64); 2] = [
-    (GOD_MODE, 153_352),      // app.ropeway.survivor.SurvivorCondition.addDamageHitPoint
-    (INFINITE_AMMO, 159_032), // app.ropeway.inventory.Slot.reduce
+const HOOKS: [(u32, u64); 3] = [
+    (GOD_MODE | ONE_HIT_KILL, 153_352),     // app.ropeway.survivor.SurvivorCondition.addDamageHitPoint
+    (INFINITE_AMMO | FILL_999, 159_032),
+    (ONE_HIT_KILL, 100_819), // app.ropeway.HitPointController.addDamage // app.ropeway.inventory.Slot.reduce
 ];
 
 static FLAGS: AtomicU32 = AtomicU32::new(0);
 static TDB: AtomicU64 = AtomicU64::new(0);
-static HITS: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
+static HITS: [AtomicU32; 3] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
 
 /// Accept only the exe these indices were read from.
 pub unsafe fn init(image_base: u64, image_size: usize) {
@@ -55,7 +58,15 @@ unsafe fn apply(c: *mut SeCpu, target: u64, flags: u32) {
     }
     for (i, &(bit, method)) in HOOKS.iter().enumerate() {
         if flags & bit != 0 && target == address(tdb, method) {
-            (*c).r[8] = 0; // damage / consumed count = 0
+            let amount = (*c).r[8] as u32 as i32;
+            (*c).r[8] = match i {
+                // one-hit kill also protects the player, whose damage may pass through addDamage
+                0 => 0,
+                1 if flags & FILL_999 != 0 && amount > 0 => -999i32 as u32 as u64, // consuming adds instead
+                1 if flags & INFINITE_AMMO != 0 => 0,
+                2 if amount > 0 => 999_999,
+                _ => (*c).r[8],
+            };
             HITS[i].fetch_add(1, Relaxed);
         }
     }
@@ -111,6 +122,19 @@ mod tests {
             assert_eq!(cpu.r[8], 50, "ammo cheat still off");
             on_enter(&mut cpu, 0x1_4000_2000);
             assert_eq!((cpu.r[8], w64_cheat_status(0)), (0, 1));
+            w64_cheat_set(ONE_HIT_KILL);
+            cpu.r[8] = 30;
+            on_enter(&mut cpu, 0x1_4000_2000);
+            assert_eq!(cpu.r[8], 0, "player protected");
+            on_enter(&mut cpu, 0x1_4000_2002);
+            assert_eq!(cpu.r[8], 0, "zero damage is not boosted");
+            cpu.r[8] = 30;
+            on_enter(&mut cpu, 0x1_4000_2002);
+            assert_eq!(cpu.r[8], 999_999);
+            w64_cheat_set(FILL_999 | INFINITE_AMMO);
+            cpu.r[8] = 1;
+            on_enter(&mut cpu, 0x1_4000_2001);
+            assert_eq!(cpu.r[8] as u32 as i32, -999);
             w64_cheat_set(0);
         }
     }
