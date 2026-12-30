@@ -1035,7 +1035,13 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 #if defined(W64_RE_D3D12)
     {   /* Memory is shared with Android: a 16 GB "VRAM" budget lets texture streaming crowd out everything else */
         const char *pr = getenv("W64_GFX_PRESET");
+#if defined(W64_GAME_RE8)
+        /* RE8 automatic budget stays at 4 GB; a larger one chosen in the launcher (up to 16) is kept */
+        (void)pr;
+        setenv("HP_VRAM_GB", "4", 0);
+#else
         setenv("HP_VRAM_GB", pr && !strcmp(pr, "low") ? "4" : pr && !strcmp(pr, "high") ? "8" : "6", 0);
+#endif
     }
 #if defined(W64_GAME_RE4) || defined(W64_GAME_RE8)
     g_sw = 1920; g_sh = 1080;   /* RE4 lays out 1920x1080; a smaller surface showed only its top left part */
@@ -1054,7 +1060,8 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 #if defined(W64_GAME_RE8)
     /* phones share one RAM: a larger "VRAM" budget left this game under 1 GB free */
     const char *vram = getenv("HP_VRAM_GB");
-    if (!vram || atoi(vram) <= 0 || atoi(vram) > 4) setenv("HP_VRAM_GB", "4", 1);
+    if (!vram || atoi(vram) <= 0) setenv("HP_VRAM_GB", "4", 1);
+    else if (atoi(vram) > 16) setenv("HP_VRAM_GB", "16", 1);
     seed_re8_config(w64_userdir, g_sw, g_sh, preset, getenv("W64_RES_MODE"));
     (void)seed_re2_config;
 #elif defined(W64_GAME_RE4)
