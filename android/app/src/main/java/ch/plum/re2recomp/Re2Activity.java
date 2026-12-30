@@ -519,7 +519,8 @@ public class Re2Activity extends SDLActivity {
     private void buildOverlay(SharedPreferences prefs) {
         hudSettings = HudSettings.Companion.load(prefs, true);
         hudView = new PerformanceHud(this);
-        hudView.setLayers(new GraphicsInUse.Layers("D3D11 · DXVK · Vulkan", null, null));
+        hudView.setLayers(new GraphicsInUse.Layers(GameLibrary.d3d12(gameId())
+                ? "D3D12 · VKD3D-Proton · Vulkan" : "D3D11 · DXVK · Vulkan", null, null));
         hudView.setResolution(renderResolution());
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             hudView.setGpu((android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL).trim());
