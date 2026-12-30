@@ -305,6 +305,12 @@ class PerformanceHud(context: Context) : View(context) {
                 val most = if (full) String.format(Locale.US, " / %.1f", p.ramTotal / GIB) else ""
                 val used = String.format(Locale.US, "%.1f", p.ramUsed / GIB)
                 list.add(Entry("ram", "RAM", listOf(Cell("$used$most GB", "0.0$most GB")), RAM, live = true))
+                // the phone's "extended RAM" is swap (storage / compressed memory), so it gets its own row
+                swapBytes()?.let { (swapUsed, swapTotal) ->
+                    val of = if (full) String.format(Locale.US, " / %.1f", swapTotal / GIB) else ""
+                    val now = String.format(Locale.US, "%.1f", swapUsed / GIB)
+                    list.add(Entry("swap", "SWAP", listOf(Cell("$now$of GB", "00.0$of GB")), RAM, live = true))
+                }
             }
             if (shown(HudItem.TEMP)) {
                 // the processor's and the GPU's own sensors where the phone lets an app read them, the battery's always; the panel shows each, the bar the hottest
@@ -625,6 +631,15 @@ class PerformanceHud(context: Context) : View(context) {
         private const val CPU = 0xFF8FB8FF.toInt()
         private const val GPU = 0xFFC9A2FF.toInt()
         private const val RAM = 0xFF7FDCC0.toInt()
+
+        /** Used and total swap in bytes from /proc/meminfo, or null without swap. */
+        private fun swapBytes(): Pair<Long, Long>? = runCatching {
+            val kb = java.io.File("/proc/meminfo").readLines()
+                .filter { it.startsWith("Swap") }
+                .associate { it.substringBefore(':') to it.filter(Char::isDigit).toLong() }
+            val total = kb.getValue("SwapTotal") * 1024
+            if (total > 0) Pair(total - kb.getValue("SwapFree") * 1024, total) else null
+        }.getOrNull()
         private const val POWER = 0xFFFFD093.toInt()
         private const val COOL = 0xFF8EDB8E.toInt()
         private const val WARM = 0xFFFFC36B.toInt()
