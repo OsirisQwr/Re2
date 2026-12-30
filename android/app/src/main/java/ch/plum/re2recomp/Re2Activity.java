@@ -378,8 +378,8 @@ public class Re2Activity extends SDLActivity {
         /* Internal render resolution scaling (preserving exact device aspect ratio) */
         String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
         nativeSetenv("W64_RES_MODE", resMode);
-        if ("re4".equals(gameId())) {
-            // RE4 draws a 1920x1080 picture whatever it is told: give it that buffer, shown at 16:9.
+        if ("re4".equals(gameId()) || "re8".equals(gameId())) {
+            // RE8 is treated like RE4. RE4 draws a 1920x1080 picture whatever it is told: give it that buffer, shown at 16:9.
             // The chosen resolution becomes the game's internal Image Quality (android_main.c).
             renderW = 1920;
             renderH = 1080;
