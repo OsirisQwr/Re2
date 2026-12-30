@@ -749,7 +749,7 @@ public class Launcher extends Activity {
                 new String[] { "100 %", "80 %", "90 %", "115 %", "130 %" });
         vramBtn.setOnClickListener(x -> {
             int v = gp().getInt(PREF_VRAM, 0);
-            gp().edit().putInt(PREF_VRAM, v == 0 ? 2 : v == 2 ? 3 : v == 3 ? 4 : v == 4 ? 6 : v == 6 ? 8 : 0).apply();
+            gp().edit().putInt(PREF_VRAM, v == 0 ? 2 : v == 2 ? 3 : v == 3 ? 4 : v == 4 ? 6 : v == 6 ? 8 : v == 8 ? 12 : v == 12 ? 16 : 0).apply();
             extras.run();
         });
         tuBtn.setOnClickListener(x -> {

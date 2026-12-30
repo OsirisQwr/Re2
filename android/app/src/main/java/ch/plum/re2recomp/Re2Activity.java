@@ -273,10 +273,7 @@ public class Re2Activity extends SDLActivity {
         int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
         nativeSetenv("W64_GFX_PRESET", preset);
         perfMode = in != null && in.getBooleanExtra(Launcher.PREF_PERF, false);
-        if (perfMode && fpsCap == 60) fpsCap = 0;      // lift the default cap only; a chosen 30, 90 or 120 stays
         if (prefs.contains(PREF_LIVE_FPS)) fpsCap = prefs.getInt(PREF_LIVE_FPS, fpsCap);
-        // RE8 uncapped ran at 100 FPS, heated the phone and then fell under 20
-        if ("re8".equals(gameId()) && (fpsCap == 0 || fpsCap > 60)) fpsCap = 60;
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
         nativeSetenv("W64_FG_ENGINE", lsfgRun ? "lsfg" : "winfg");
         nativeSetenv("W64_FRAMEGEN", String.valueOf(lsfgRun ? 0 : fgMultiplier));
@@ -821,7 +818,7 @@ public class Re2Activity extends SDLActivity {
     int fpsLimit() {
         if (gamePrefs.contains(PREF_LIVE_FPS)) return gamePrefs.getInt(PREF_LIVE_FPS, 60);
         int cap = gamePrefs.getInt(Launcher.PREF_FPS, 60);
-        return perfMode && cap == 60 ? 0 : cap;
+        return cap;
     }
 
     int lastFpsChoice() { return gamePrefs.getInt(PREF_CHOICE_FPS, 60); }
