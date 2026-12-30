@@ -171,6 +171,8 @@ final class GameMenu extends FrameLayout {
         LinearLayout g = Orion.group(c, null);
         cheatRow(c, g, "God Mode", 1, 0);
         cheatRow(c, g, "Peluru tak habis", 2, 1);
+        cheatRow(c, g, "One Hit Kill (termasuk God Mode)", 4, 2);
+        cheatRow(c, g, "Isi 999 saat dipakai (eksperimen)", 8, 1);
         add(g, 2);
     }
 
