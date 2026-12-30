@@ -763,7 +763,7 @@ static void seed_re4_config(const char *userdir, int sw, int sh, const char *pre
 
 #if defined(W64_GAME_RE8)
 /* RE8 reads config.ini from game_overlay/, which hides the PC file (left untouched). Output follows
- * the launcher's resolution as for RE2/3/7, so the internal ImageQualityRate stays 1.0. Key names come from PC
+ * a fixed 1920x1080 window; the launcher's resolution sets the internal ImageQualityRate. Key names come from PC
  * users' config.ini files. TextureQuality is a hashed value and is left to the game. Rewritten only
  * when a launcher setting changes, to keep choices made in the game. */
 static void seed_re8_config(const char *userdir, int sw, int sh, const char *preset, const char *res)
@@ -772,8 +772,9 @@ static void seed_re8_config(const char *userdir, int sw, int sh, const char *pre
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_re8_v2", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_re8_v3", userdir);
     if (!res || !*res) res = "720";
+    const char *rate = !strcmp(res, "540") ? "0.5" : !strcmp(res, "720") ? "0.67" : !strcmp(res, "900") ? "0.83" : "1.0";
     int low = !strcmp(preset, "low"), high = !strcmp(preset, "high");
 #define PICK(l, b, h) (low ? (l) : high ? (h) : (b))
     snprintf(want, sizeof want, "%s:%s:%dx%d", preset, res, sw, sh);
@@ -786,7 +787,7 @@ static void seed_re8_config(const char *userdir, int sw, int sh, const char *pre
                "[AppRenderConfig]\r\nHDRMode=false\r\nFPS=VARIABLE\r\nRayTracing=false\r\nFilmGrain=false\r\n"
                "[RenderConfig]\r\nNormalWindowResolution=(%d.000000,%d.000000)\r\n"
                "WindowMode=Normal\r\nFullScreenMode=false\r\nVSync=false\r\n"
-               "ImageQualityRate=1.0\r\nAntiAliasing=TAA\r\nVRSSetting=Off\r\n", sw, sh);
+               "ImageQualityRate=%s\r\nAntiAliasing=TAA\r\nVRSSetting=Off\r\n", sw, sh, rate);
     fprintf(f, "MeshQuality=%s\r\nShadowQuality=%s\r\nSamplerQuality=%s\r\nContactShadowSetting=%s\r\n",
             PICK("STANDARD", "STANDARD", "HIGH"), PICK("STANDARD", "STANDARD", "HIGH"),
             PICK("Trilinear", "Anisotropic16", "Anisotropic16"), PICK("OFF", "OFF", "ON"));
@@ -1036,7 +1037,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         const char *pr = getenv("W64_GFX_PRESET");
         setenv("HP_VRAM_GB", pr && !strcmp(pr, "low") ? "4" : pr && !strcmp(pr, "high") ? "8" : "6", 0);
     }
-#ifdef W64_GAME_RE4
+#if defined(W64_GAME_RE4) || defined(W64_GAME_RE8)
     g_sw = 1920; g_sh = 1080;   /* RE4 lays out 1920x1080; a smaller surface showed only its top left part */
 #endif
 #endif
