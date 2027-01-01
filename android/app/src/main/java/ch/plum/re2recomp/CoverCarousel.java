@@ -127,15 +127,16 @@ final class CoverCarousel extends FrameLayout {
             View v = items[i];
             float d = i - position, far = Math.abs(d);
             float near = Math.max(0f, 1f - far);
-            float grow = 1f + 0.09f * near;
-            float in = 0.72f + 0.28f * entrance;
-            v.setTranslationX(d * step + Math.min(far, 1f) * Math.signum(d) * 10 * density);
-            v.setScaleX(grow * in);
-            v.setScaleY(grow * in);
+            float side = Math.max(-1f, Math.min(1f, d));
+            float size = (1.08f - 0.17f * Math.min(far, 2.5f)) * (0.72f + 0.28f * entrance);
             v.setCameraDistance(12f * 160 * density);
-            v.setRotationY((1f - entrance) * -34f);
-            v.setAlpha(Math.max(0f, Math.min(1f, 1f - 0.22f * Math.min(far, 3f))));
-            v.setTranslationZ(12 * density * near);
+            // neighbours turn inward and tuck behind the chosen cover
+            v.setTranslationX(d * step * (1f - 0.09f * Math.min(far, 3f)));
+            v.setScaleX(size);
+            v.setScaleY(size);
+            v.setRotationY(-32f * side - (1f - entrance) * 34f);
+            v.setAlpha(Math.max(0f, 1f - 0.26f * Math.min(far, 3f)));
+            v.setTranslationZ(12 * density * (4f - Math.min(far, 4f)));
         }
     }
 

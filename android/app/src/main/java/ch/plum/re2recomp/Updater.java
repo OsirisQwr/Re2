@@ -173,14 +173,11 @@ final class Updater {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout sheet = new LinearLayout(a);
+
         sheet.setOrientation(LinearLayout.VERTICAL);
         int side = Orion.dp(a, 24);
         sheet.setPadding(side, side, side, Orion.dp(a, 18));
-        GradientDrawable back = new GradientDrawable();
-        back.setColor(Orion.CARD);
-        float round = Orion.dp(a, 28);
-        back.setCornerRadii(new float[] { round, round, round, round, 0, 0, 0, 0 });
-        sheet.setBackground(back);
+        sheet.setBackground(new LiquidGlass(a, 28));
 
         LinearLayout text = new LinearLayout(a);
         text.setOrientation(LinearLayout.VERTICAL);
@@ -203,6 +200,10 @@ final class Updater {
         scroll.addView(text);
         sheet.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LiquidFill fill = new LiquidFill(a);
+        fill.setVisibility(View.GONE);
+        sheet.addView(fill, Orion.stack(a, 12));
+
         TextView status = Orion.text(a, "", 13, Orion.INK_SOFT, false);
         status.setVisibility(View.GONE);
         sheet.addView(status, Orion.stack(a, 12));
@@ -213,6 +214,9 @@ final class Updater {
         TextView now = Orion.button(a, a.getString(R.string.up_update), true, () -> install(a, r, s -> {
             status.setVisibility(View.VISIBLE);
             status.setText(s);
+            fill.setVisibility(downloading && percent >= 0 ? View.VISIBLE : View.GONE);
+            fill.setMax(100);
+            fill.setProgress(Math.max(0, percent));
         }));
         now.setFocusable(true);
         buttons.addView(later, new LinearLayout.LayoutParams(0, -2, 1));
@@ -246,6 +250,8 @@ final class Updater {
         return line;
     }
 
+    private static volatile int percent;
+
     private static void install(Activity a, Release r, java.util.function.Consumer<String> say) {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             say.accept(a.getString(R.string.up_allow));
@@ -255,6 +261,7 @@ final class Updater {
         }
         if (downloading) return;
         downloading = true;
+        percent = 0;
         say.accept(a.getString(R.string.up_downloading, 0));
         new Thread(() -> {
             PackageInstaller pi = a.getPackageManager().getPackageInstaller();
@@ -277,6 +284,7 @@ final class Updater {
                             int pct = total > 0 ? (int) (done * 100 / total) : 0;
                             if (pct != shown) {
                                 shown = pct;
+                                percent = pct;
                                 a.runOnUiThread(() -> say.accept(a.getString(R.string.up_downloading, pct)));
                             }
                         }
@@ -295,6 +303,7 @@ final class Updater {
                     s.commit(result.getIntentSender());
                 }
             } catch (Exception e) {
+                percent = -1;
                 if (id >= 0) try { pi.abandonSession(id); } catch (Exception ignored) { }
                 a.runOnUiThread(() -> say.accept(a.getString(R.string.up_failed, e.getMessage())));
             } finally {

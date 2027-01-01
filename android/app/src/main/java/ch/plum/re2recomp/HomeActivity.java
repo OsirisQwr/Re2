@@ -399,9 +399,7 @@ public class HomeActivity extends Activity {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < IDS.length; i++)
             if (filter == 0 || (filter == 1) == ready(i)) order.add(i);
-        if (sort == 1) order.sort((x, y) -> TITLES[x].compareTo(TITLES[y]));
-        if (sort == 2) order.sort((x, y) -> Long.compare(prefs().getLong("played_" + IDS[y], 0),
-                prefs().getLong("played_" + IDS[x], 0)));
+        arrange(order, sort);
         if (order.isEmpty()) {
             content.addView(text(getString(R.string.library_empty), 14, Orion.INK_SOFT, false), margin(-1, -2, 0, 24));
             return;
@@ -429,6 +427,34 @@ public class HomeActivity extends Activity {
             if (n % columns != 0) p.leftMargin = dp(12);
             line.addView(gridItem(order.get(n), width), p);
         }
+    }
+
+    private void arrange(List<Integer> order, int sort) {
+        if (sort == 0) {
+            List<String> saved = Arrays.asList(prefs().getString("library_order", "").split(","));
+            order.sort((x, y) -> Integer.compare(saved.indexOf(IDS[x]), saved.indexOf(IDS[y])));
+        }
+        if (sort == 1) order.sort((x, y) -> TITLES[x].compareTo(TITLES[y]));
+        if (sort == 2) order.sort((x, y) -> Long.compare(prefs().getLong("played_" + IDS[y], 0),
+                prefs().getLong("played_" + IDS[x], 0)));
+    }
+
+    private void swap(int a, int b) {
+        List<Integer> all = new ArrayList<>();
+        for (int i = 0; i < IDS.length; i++) all.add(i);
+        arrange(all, prefs().getInt(PREF_SORT, 0));
+        java.util.Collections.swap(all, all.indexOf(a), all.indexOf(b));
+        StringBuilder s = new StringBuilder();
+        for (int i : all) s.append(IDS[i]).append(',');
+        prefs().edit().putString("library_order", s.toString()).putInt(PREF_SORT, 0).apply();
+        int[] atA = new int[2], atB = new int[2];
+        cards[a].getLocationOnScreen(atA);
+        cards[b].getLocationOnScreen(atB);
+        ui.post(() -> {
+            rebuild();
+            DragSwap.glide(cards[a], atA);
+            DragSwap.glide(cards[b], atB);
+        });
     }
 
     /** The view last chosen; players who had picked the list before this setting existed keep it. */
@@ -668,6 +694,7 @@ public class HomeActivity extends Activity {
                 margin(-2, -2, 2, 3));
         Orion.press(item, 0, 0, 20);
         tap(item, i);
+        DragSwap.attach(item, i, cards, () -> gameMenu(i), this::swap);
         return item;
     }
 
@@ -685,6 +712,7 @@ public class HomeActivity extends Activity {
         item.addView(more);
         Orion.press(item, Orion.CARD, Orion.HAIRLINE, 20);
         tap(item, i);
+        DragSwap.attach(item, i, cards, () -> gameMenu(i), this::swap);
         return item;
     }
 
@@ -1240,7 +1268,7 @@ public class HomeActivity extends Activity {
         chosen.sort((a, b) -> Boolean.compare(b.pack.base, a.pack.base));     // games before their DLC
         LinearLayout p = sheet(getString(R.string.hub_importing));
         TextView status = text("", 12, Orion.INK_SOFT, false);
-        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        LiquidFill bar = new LiquidFill(this);
         bar.setMax(1000);
         p.addView(status, margin(-1, -2, 0, 10));
         p.addView(bar, margin(-1, -2, 0, 8));

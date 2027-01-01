@@ -115,13 +115,7 @@ final class Orion {
     }
 
     /** A translucent pane with a light rim, readable in the light and the dark themes. */
-    static android.graphics.drawable.Drawable glass(Context c, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {
-                (mix(INK, CARD, 0.10f) & 0x00FFFFFF) | 0xE0000000, (CARD & 0x00FFFFFF) | 0xB8000000 });
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 1)), (INK & 0x00FFFFFF) | 0x2E000000);
-        return g;
-    }
+    static android.graphics.drawable.Drawable glass(Context c, float radiusDp) { return new LiquidGlass(c, radiusDp); }
 
     /** Two soft glows of the accent behind the page, so that the glass has something to let through. */
     static android.graphics.drawable.Drawable aurora(Context c) {

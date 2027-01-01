@@ -25,18 +25,27 @@ final class NavBar {
                 View a = getChildAt(from), b = getChildAt(selected);
                 if (a != null && b != null) {
                     float k = at0[0], r = Orion.dp(getContext(), 22);
-                    float x = a.getLeft() + (b.getLeft() - a.getLeft()) * k;
-                    float y = a.getTop() + (b.getTop() - a.getTop()) * k;
+                    // the leading edge runs ahead of the trailing one, so the pill stretches like a drop
+                    float lead = 1f - (1f - k) * (1f - k) * (1f - k), trail = k * k * (3f - 2f * k);
+                    boolean forward = selected > from;
+                    float head = forward ? trail : lead, tail = forward ? lead : trail;
+                    float left = a.getLeft() + (b.getLeft() - a.getLeft()) * head;
+                    float top = a.getTop() + (b.getTop() - a.getTop()) * head;
+                    float right = a.getRight() + (b.getRight() - a.getRight()) * tail;
+                    float bottom = a.getBottom() + (b.getBottom() - a.getBottom()) * tail;
                     pill.setColor(Orion.ACCENT_SOFT);
-                    canvas.drawRoundRect(x, y, x + b.getWidth(), y + b.getHeight(), r, r, pill);
+                    canvas.drawRoundRect(left, top, right, bottom, r, r, pill);
+                    android.graphics.drawable.Drawable gloss = Orion.glass(getContext(), 22);
+                    gloss.setBounds((int) left, (int) top, (int) right, (int) bottom);
+                    gloss.draw(canvas);
                 }
                 super.dispatchDraw(canvas);
             }
         };
         if (from != selected) {
             android.animation.ValueAnimator move = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            move.setDuration(320);
-            move.setInterpolator(new android.view.animation.OvershootInterpolator(1.1f));
+            move.setDuration(420);
+            move.setInterpolator(new android.view.animation.LinearInterpolator());
             move.addUpdateListener(v -> { at0[0] = (float) v.getAnimatedValue(); bar.invalidate(); });
             move.start();
         }

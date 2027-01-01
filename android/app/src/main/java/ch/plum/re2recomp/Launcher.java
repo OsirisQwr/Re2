@@ -647,7 +647,7 @@ public class Launcher extends Activity {
         // the selected game's state and the play button, on the card at the top
         status = Orion.text(this, "", 13, Orion.INK, false);
         status.setLineSpacing(0, 1.15f);
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar = new LiquidFill(this);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Orion.AMBER));
