@@ -51,7 +51,9 @@ final class DragSwap {
                     }
                 }
                 ((View) v.getParent()).setTranslationZ(0);
-                v.animate().translationX(0).translationY(0).translationZ(0).scaleX(1).scaleY(1).alpha(1).setDuration(240).start();
+                ViewPropertyAnimator back = v.animate().translationZ(0).scaleX(1).scaleY(1).alpha(1).setDuration(240);
+                if (lifted) back.translationX(0).translationY(0);
+                back.start();
             }
             return false;
         });

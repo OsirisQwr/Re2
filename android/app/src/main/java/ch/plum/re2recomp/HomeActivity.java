@@ -409,7 +409,7 @@ public class HomeActivity extends Activity {
             return;
         }
         if (view == VIEW_LIST) {
-            for (int i : order) content.addView(listItem(i), margin(-1, -2, 0, 10));
+            for (int i : order) content.addView(swipeItem(i), margin(-1, -2, 0, 10));
             return;
         }
         boolean small = Look.prefs(this).getBoolean(Look.PREF_SMALL, false);
@@ -714,6 +714,15 @@ public class HomeActivity extends Activity {
         tap(item, i);
         DragSwap.attach(item, i, cards, () -> gameMenu(i), this::swap);
         return item;
+    }
+
+    private View swipeItem(int i) {
+        SwipeRow row = new SwipeRow(this, listItem(i));
+        if (ready(i)) row.action(getString(R.string.home_play), () -> { select(i); startNow(); });
+        row.action(getString(R.string.home_mods),
+                () -> startActivity(new Intent(this, ModsActivity.class).putExtra("game", IDS[i])));
+        row.action(getString(R.string.menu_settings), () -> { select(i); openGame(0); });
+        return row;
     }
 
     /** The long-press menu of a game. */

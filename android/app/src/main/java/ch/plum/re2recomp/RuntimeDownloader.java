@@ -22,7 +22,7 @@ final class RuntimeDownloader {
         new Thread(() -> {
             try {
                 ByteArrayOutputStream body = new ByteArrayOutputStream();
-                copy(API, body);
+                copy(API, body, null);
                 List<String> names = new ArrayList<>(), urls = new ArrayList<>();
                 JSONArray releases = new JSONArray(body.toString("UTF-8"));
                 for (int i = 0; i < releases.length(); i++) {
@@ -52,13 +52,14 @@ final class RuntimeDownloader {
     }
 
     private static void install(Activity a, String name, String url) {
-        toast(a, "Mengunduh " + name);
+        DownloadSheet sheet = new DownloadSheet(a, name);
         File[] users = { GameSlots.user(a, "re4"), GameSlots.user(a, "re8") };
         new Thread(() -> {
             File tmp = new File(a.getCacheDir(), new File(name).getName());
             String msg;
             try {
-                try (OutputStream out = new FileOutputStream(tmp)) { copy(url, out); }
+                try (OutputStream out = new FileOutputStream(tmp)) { copy(url, out, sheet); }
+                sheet.status("Memasang...");
                 for (File user : users) {
                     try (InputStream in = new FileInputStream(tmp)) { RuntimePacks.install(in, user, "vkd3d"); }
                 }
@@ -69,18 +70,25 @@ final class RuntimeDownloader {
                 tmp.delete();
             }
             String m = msg;
-            a.runOnUiThread(() -> toast(a, m));
+            sheet.done(m);
         }, "runtime-download").start();
     }
 
-    private static void copy(String url, OutputStream out) throws IOException {
+    private static void copy(String url, OutputStream out, DownloadSheet sheet) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "re2recomp");
         try (InputStream in = c.getInputStream()) {
             byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            long total = c.getContentLengthLong(), done = 0;
+            int shown = -1;
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+                done += n;
+                int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                if (sheet != null && pct != shown) sheet.progress(shown = pct);
+            }
         } finally {
             c.disconnect();
         }

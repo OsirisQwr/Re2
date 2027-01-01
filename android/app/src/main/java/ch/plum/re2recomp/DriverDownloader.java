@@ -53,7 +53,7 @@ final class DriverDownloader {
         new Thread(() -> {
             try {
                 ByteArrayOutputStream body = new ByteArrayOutputStream();
-                copy("https://api.github.com/repos/" + repo + "/releases?per_page=30", body);
+                copy("https://api.github.com/repos/" + repo + "/releases?per_page=30", body, null);
                 List<String> names = new ArrayList<>(), urls = new ArrayList<>();
                 JSONArray releases = new JSONArray(body.toString("UTF-8"));
                 for (int i = 0; i < releases.length(); i++) {
@@ -88,32 +88,39 @@ final class DriverDownloader {
 
     private static void install(Activity a, String name, String url,
                                 Consumer<VulkanDriverManager.CustomDriver> installed) {
-        toast(a, "Mengunduh " + name);
+        DownloadSheet sheet = new DownloadSheet(a, name);
         new Thread(() -> {
             File tmp = new File(a.getCacheDir(), new File(name).getName());
             try {
-                try (OutputStream out = new FileOutputStream(tmp)) { copy(url, out); }
+                try (OutputStream out = new FileOutputStream(tmp)) { copy(url, out, sheet); }
                 VulkanDriverManager.CustomDriver drv = VulkanDriverManager.importUri(a, Uri.fromFile(tmp));
                 a.runOnUiThread(() -> {
                     installed.accept(drv);
-                    toast(a, "Terpasang: " + drv.name);
+                    sheet.done("Terpasang: " + drv.name);
                 });
             } catch (Exception e) {
-                a.runOnUiThread(() -> toast(a, "Gagal: " + e.getMessage()));
+                sheet.done("Gagal: " + e.getMessage());
             } finally {
                 tmp.delete();
             }
         }, "drv-download").start();
     }
 
-    private static void copy(String url, OutputStream out) throws IOException {
+    private static void copy(String url, OutputStream out, DownloadSheet sheet) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "re2recomp");
         try (InputStream in = c.getInputStream()) {
             byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            long total = c.getContentLengthLong(), done = 0;
+            int shown = -1;
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+                done += n;
+                int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                if (sheet != null && pct != shown) sheet.progress(shown = pct);
+            }
         } finally {
             c.disconnect();
         }
